@@ -68,11 +68,11 @@ which kind, which findings send a message, from when on "far more than usual" co
 | `PH_SMTP_CA_FILE` | | CA of the mail server |
 | `PH_MAIL_FROM`, `PH_MAIL_TO` | | one plain address each |
 
-**Read access for a dashboard** ([dashboards.md](dashboards.md))
+**Read access for a dashboard** ([dashboards.md](dashboards.md)). Easier on the page, under Settings; these are for one token in a file and count only for it
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `PH_READ_TOKEN_FILE` | | switches it on; at least 32 characters, not the token of the feeder |
+| `PH_READ_TOKEN_FILE` | | the token; at least 32 characters, not the token of the feeder |
 | `PH_READ_DEVICES` | | devices it may see one by one, `00:00:5e:00:53:01=tv` |
 | `PH_READ_ALL` | `no` | `yes`: name, kind and amount of every device |
 

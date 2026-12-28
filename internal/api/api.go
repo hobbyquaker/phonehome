@@ -15,6 +15,7 @@ import (
 	"runtime/debug"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/hobbyquaker/phonehome/internal/audit"
@@ -43,6 +44,8 @@ type API struct {
 	log    *slog.Logger
 	page   http.Handler
 	now    func() time.Time
+
+	fileUsed atomic.Int64 // when the key from PH_READ_TOKEN_FILE was used last, since the start
 
 	refusedMu sync.Mutex
 	refusedAt time.Time
@@ -87,6 +90,8 @@ func (a *API) Handler() http.Handler {
 	route("POST /api/netbox/test", a.handleTestNetbox)
 	route("POST /api/netbox/off", a.handleNetboxOff)
 	route("PUT /api/netbox/roles", a.handlePutRoles)
+	route("POST /api/read-tokens", a.handleAddAccess)
+	route("DELETE /api/read-tokens/{id}", a.handleDeleteAccess)
 	route("POST /api/learning/end", a.handleEndLearning)
 	route("POST /api/messages/test", a.handleTestMessage)
 	api.HandleFunc("GET /api/stream", func(w http.ResponseWriter, r *http.Request) {
@@ -104,7 +109,7 @@ func (a *API) Handler() http.Handler {
 	outer := http.NewServeMux()
 	outer.HandleFunc("GET /healthz", a.handleHealth)
 	outer.HandleFunc("POST /feed/v1", a.handleFeed)             // no browser and no cookie: it has its own key
-	outer.HandleFunc("GET /read/v1/destinations", a.handleRead) // for dashboards, with another key
+	outer.HandleFunc("GET /read/v1/destinations", a.handleRead) // for dashboards, with keys of their own
 	outer.Handle("/", a.auth.Protect(mux))
 	return a.recoverer(securityHeaders(outer))
 }

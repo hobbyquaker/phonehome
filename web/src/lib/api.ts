@@ -165,10 +165,23 @@ export interface Settings {
 	host_days: number;
 	operators: { networks: number; at: string | null; configured: boolean; error: string };
 	netbox: Netbox;
+	access: Access[];
 	/** Of messages and of the names for dashboards; the page has its own. */
 	language: Lang;
 	channels: { name: string; to: string }[];
 	messages: { id: number; channel: string; title: string; state: 'waiting' | 'sent' | 'failed'; error: string; created_at: string }[];
+}
+
+/** A key for dashboards. */
+export interface Access {
+	id: number;
+	name: string;
+	/** Sums of the house, every device too, or those listed in PH_READ_DEVICES. */
+	scope: 'dests' | 'devices' | 'listed';
+	/** Set on the server; its last use is known since the start only. */
+	fixed: boolean;
+	created: string | null;
+	used: string | null;
 }
 
 export class ApiError extends Error {

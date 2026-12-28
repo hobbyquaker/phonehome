@@ -3,6 +3,14 @@
 All notable changes to phonehome. Versions follow [semantic versioning](https://semver.org/); before 1.0 a new minor version may
 change settings, and says so here. The database is migrated automatically when a newer program starts.
 
+## 0.3.0 (2026-12-28)
+
+- **Tokens for dashboards on the page:** under Settings, each with a name, what it may see (the sums of the house, or single devices too) and when it was used last. A token is shown once and stored only as a hash.
+  Creating and deleting work at once, without a restart ([docs/dashboards.md](docs/dashboards.md)). The token in `PH_READ_TOKEN_FILE` goes on working beside them, with `PH_READ_ALL` and `PH_READ_DEVICES`, which count only for it.
+  The answers have not changed.
+
+**Updating from 0.2.0:** replace the program and restart. No setting has to change. After going back to 0.2.0, tokens made on the page do not work.
+
 ## 0.2.0 (2026-12-28)
 
 - **Sign-in without a provider:** one user with one password, set on the server by `phonehome hash-password`. Wrong passwords are limited by address. It is the alternative to OpenID Connect, not an

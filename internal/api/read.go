@@ -2,7 +2,7 @@ package api
 
 import (
 	"context"
-	"crypto/subtle"
+	"errors"
 	"net/http"
 	"net/url"
 	"strings"
@@ -32,7 +32,7 @@ type readDevice struct {
 	Dests []readDest `json:"dests"`
 }
 
-// readBusy is a device with traffic in the slot, for PH_READ_ALL.
+// readBusy is a device with traffic in the slot, for a key that may see single devices.
 type readBusy struct {
 	MAC  string `json:"mac"`
 	Name string `json:"name"`
@@ -42,14 +42,19 @@ type readBusy struct {
 }
 
 // handleRead is for dashboards: what flowed to and from each destination in the last complete five minutes, for the
-// whole house. Of single devices it tells only those somebody has listed in PH_READ_DEVICES, or with PH_READ_ALL how much each one moved. It has a key of its own that opens nothing else.
+// whole house. Of single devices it tells how much each one moved, if the key was made for that (or PH_READ_ALL), and those
+// listed in PH_READ_DEVICES to the key from the configuration. These keys open nothing else.
 func (a *API) handleRead(w http.ResponseWriter, r *http.Request) {
-	if a.cfg.ReadToken == "" {
+	who, err := a.reader(r.Context(), r)
+	if errors.Is(err, errNoReader) {
 		http.NotFound(w, r)
 		return
 	}
-	token, bearer := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
-	if !bearer || subtle.ConstantTimeCompare([]byte(token), []byte(a.cfg.ReadToken)) != 1 {
+	if err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	if who == nil {
 		a.refused("a reader with a wrong token was refused", r)
 		httpx.WriteError(w, r, httpx.Unauthorized())
 		return
@@ -73,13 +78,12 @@ func (a *API) handleRead(w http.ResponseWriter, r *http.Request) {
 		Devices []readDevice `json:"devices"`
 		Busy    []readBusy   `json:"busy,omitempty"`
 	}{From: time.Unix(slot*300, 0).UTC(), Seconds: 300, Devices: []readDevice{}}
-	var err error
 	if out.Dests, out.Total, err = a.readDests(r.Context(), slot, 0); err != nil {
 		httpx.WriteError(w, r, err)
 		return
 	}
 	moved := map[int64]amount{}
-	if a.cfg.ReadAll {
+	if who.all {
 		if moved, err = a.readMoved(r.Context(), slot); err != nil {
 			httpx.WriteError(w, r, err)
 			return
@@ -97,7 +101,7 @@ func (a *API) handleRead(w http.ResponseWriter, r *http.Request) {
 			}
 			out.Busy = append(out.Busy, b)
 		}
-		name := a.cfg.ReadDevices[x.MAC]
+		name := who.listed[x.MAC]
 		if name == "" || x.Level != wire.Services {
 			continue // one without details has none to tell, listed or not
 		}

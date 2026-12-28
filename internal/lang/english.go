@@ -73,6 +73,11 @@ var english = map[string]string{
 	"NetBox antwortet mit etwas Unlesbarem":                                        "NetBox answers with something unreadable",
 	"NetBox hat zu viele Einträge":                                                 "NetBox has too many entries",
 
+	// Access for dashboards
+	"Bitte einen Namen eingeben.":                                                  "Please enter a name.",
+	"Es gibt schon ein Token mit diesem Namen.":                                    "There is already a token with this name.",
+	"Mehr als %d Token gehen nicht. Lösch zuerst eines, das niemand mehr braucht.": "There can be no more than %d tokens. Delete one first that nobody needs any more.",
+
 	// Messages
 	"dieser Weg ist nicht mehr eingerichtet":            "this way is no longer set up",
 	"phonehome: Test":                                   "phonehome: test",

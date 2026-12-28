@@ -27,6 +27,21 @@ for (const [name, width, height] of [['desktop', 1440, 900], ['small desktop', 1
 				await look(v);
 			}
 			await expect(page.locator('html')).toHaveAttribute('lang', lang);
+			// the dialogs for a key, with the key in it
+			await page.goto('/#/settings');
+			const card = page.getByTestId('access'), dialog = page.getByRole('dialog');
+			await card.getByRole('button', { name: t.access.add }).click();
+			await look('new key');
+			await dialog.getByRole('textbox').fill('Tablet');
+			await dialog.getByRole('button', { name: t.access.create }).click();
+			await expect(dialog).toContainText(t.access.once);
+			await look('key');
+			await dialog.getByRole('button', { name: t.common.done }).click();
+			await look('keys');
+			await card.getByRole('button', { name: t.access.removeOne('Tablet') }).click();
+			await look('delete key');
+			await dialog.getByRole('button', { name: t.access.removeDo }).click();
+			await expect(card.getByRole('listitem')).toHaveCount(0);
 			await page.goto('/#/devices');
 			await page.locator('table.all tbody tr .kind').first().click();
 			await look('edit');

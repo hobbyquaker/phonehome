@@ -418,6 +418,37 @@ export const de = {
 		noKind: 'ohne Kategorie',
 		kindOf: (role: string) => `Kategorie der Rolle ${role}`,
 		noRoles: 'Kein Eintrag in NetBox hat eine Rolle.'
+	},
+	access: {
+		title: 'Zugriff für Dashboards',
+		hint: 'Nur lesen, und nur die Datenmengen der letzten Stunde.',
+		empty: 'Ein Dashboard, Home Assistant oder ein Script kann hier abfragen, wohin gerade wie viel fließt. Dafür braucht es ein Token. Noch gibt es keines.',
+		add: 'Token anlegen …',
+		addTitle: 'Token für ein Dashboard',
+		nameHint: 'Damit du es später wiedererkennst, zum Beispiel „Wandtablet“.',
+		scope: 'Was darf es sehen?',
+		scopes: { dests: 'Ziele im Ganzen', devices: 'Auch einzelne Geräte', listed: 'Geräte aus PH_READ_DEVICES' } as Record<string, string>,
+		destsHint: 'Wie viel das ganze Haus mit welchem Dienst austauscht.',
+		devicesHint: 'Zusätzlich Name, MAC-Adresse und Menge jedes Geräts. Wer das Dashboard sieht, sieht dann auch, wer gerade online ist. Ziele von Smartphones und Computern kommen nie dazu.',
+		create: 'Anlegen',
+		created: (when: string) => `angelegt ${when}`,
+		used: (when: string) => `zuletzt benutzt ${when}`,
+		unused: 'noch nie benutzt',
+		unusedStart: 'seit dem Start nicht benutzt',
+		fixed: 'auf dem Server eingestellt',
+		doneTitle: (name: string) => `Token „${name}“`,
+		once: 'Kopier das Token jetzt. Es wird nur dieses eine Mal angezeigt.',
+		example: 'Zum Ausprobieren:',
+		copy: 'Kopieren',
+		copied: 'Kopiert',
+		copyToken: 'Token kopieren',
+		copyExample: 'Beispiel kopieren',
+		copyYourself: 'Der Browser lässt das Kopieren nicht zu. Der Text ist markiert, kopier ihn von Hand.',
+		remove: 'Löschen …',
+		removeOne: (name: string) => `Token ${name} löschen`,
+		removeTitle: 'Token löschen?',
+		removeWhat: (name: string) => `„${name}“ gilt danach sofort nicht mehr. Was dieses Token benutzt, bekommt keine Daten mehr.`,
+		removeDo: 'Löschen'
 	}
 };
 export type Messages = typeof de;

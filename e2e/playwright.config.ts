@@ -47,7 +47,7 @@ export default defineConfig({
 	},
 	projects: [
 		{ name: 'de', testMatch: files(['1-page', ...both]), use: { baseURL: `http://127.0.0.1:${port}`, locale: 'de-DE' } },
-		{ name: 'en', testMatch: files(['3-netbox', ...both]), use: { baseURL: `http://127.0.0.1:${port + 1}`, locale: 'en-US' } },
+		{ name: 'en', testMatch: files(['3-netbox', '5-access', ...both]), use: { baseURL: `http://127.0.0.1:${port + 1}`, locale: 'en-US' } },
 		{ name: 'login', testMatch: files(['4-login']), use: { baseURL: `https://localhost:${port + 2}`, locale: 'en-GB', ignoreHTTPSErrors: true } }
 	],
 	webServer: [demo('de', port), demo('en', port + 1), { command: `node login-server.mjs "${dir}/login" ${port + 2}`, ...started }]

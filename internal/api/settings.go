@@ -183,8 +183,12 @@ func (a *API) handleSettings(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	access, err := a.access(r.Context())
+	if err != nil {
+		return err
+	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"kinds": kinds, "rules": ruleSet, "rule_order": ingest.Rules, "size": size, "max_size": a.cfg.MaxBytes, "host_days": a.cfg.HostDays,
-		"operators": ops, "netbox": a.netboxJSON(lang.Of(r)), "language": a.msgs.Lang(), "channels": channels, "messages": messages})
+		"operators": ops, "netbox": a.netboxJSON(lang.Of(r)), "access": access, "language": a.msgs.Lang(), "channels": channels, "messages": messages})
 	return nil
 }
 

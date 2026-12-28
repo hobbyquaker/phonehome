@@ -214,6 +214,7 @@ Read [CHANGELOG.md](../CHANGELOG.md) and make a backup: the database is migrated
 While the server is away the feeder keeps up to 20,000 rows in memory, a few hours for a house: an update loses nothing. A restart of the feeder loses what it has not sent yet.
 
 **Back:** stop, put back the old program **and** the database from before, start.
+From 0.3 to 0.2 the old program also understands the newer database. Tokens for dashboards made on the page then do not work, only the one in `PH_READ_TOKEN_FILE`; they work again with 0.3.
 From 0.2 to 0.1 the old program also understands the newer database, so nothing counted since has to be lost. But 0.1 only knows OpenID Connect and only a NetBox set by variables:
 if yours is entered on the page, set `PH_NETBOX_URL`, `PH_NETBOX_TOKEN_FILE` and `PH_ROLE_KINDS` **before** you start it. Without the categories from there it would delete the destinations of those devices.
 

@@ -31,9 +31,14 @@ Name, user name and subject for as long as the session lasts (12 hours). `audit.
 It is never shortened by itself.
 With one password instead of a provider, only the user name is known; what somebody types as a wrong name is not noted.
 
+## Dashboards
+
+Whoever has a token for dashboards sees the sums of the house for the last hour by service, and if the token was made for single devices, also the name, MAC address and amount of each one:
+who is online right now. Destinations are only given for devices recorded with details, never for phones and computers one by one (one named in `PH_READ_DEVICES` is the exception). `audit.log` notes who made and deleted a token.
+
 ## Secrets
 
-The password is only known as a hash in a file. The token for NetBox, if it was entered on the page, is in the database in clear text, and so in its backups; the page never shows it again.
+Tokens for dashboards made on the page are only known as a hash; the page shows one once and never again. The password is only known as a hash in a file. The token for NetBox, if it was entered on the page, is in the database in clear text, and so in its backups; the page never shows it again.
 The data directory and the database can only be read by the service.
 
 ## Never

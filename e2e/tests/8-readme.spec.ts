@@ -46,6 +46,21 @@ for (const [size, width, height] of [['', 1280, 800], ['phone-', 390, 844]] as c
 					await shot('devices', 870);
 					await open('settings');
 					await shot('settings');
+					// Only the card with the keys for dashboards; they are deleted again.
+					const card = page.getByTestId('access');
+					const keys = test.info().project.name === 'de' ? [['Wandtablet', 'dests'], ['Leitstand', 'devices']] : [['Wall tablet', 'dests'], ['Home Assistant', 'devices']];
+					await page.evaluate(async (keys) => {
+						for (const [name, scope] of keys) {
+							const r = await fetch('/api/read-tokens', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, scope }) });
+							await fetch('/read/v1/destinations', { headers: { Authorization: `Bearer ${(await r.json()).token}` } });
+						}
+					}, keys);
+					await page.reload();
+					await expect(card.getByRole('listitem')).toHaveCount(2);
+					await card.screenshot({ path: `${to}/${test.info().project.name === 'de' ? 'de/' : ''}access${theme === 'light' ? '-light' : ''}.png` });
+					await page.evaluate(async () => {
+						for (const x of (await (await fetch('/api/settings')).json()).access) await fetch(`/api/read-tokens/${x.id}`, { method: 'DELETE' });
+					});
 				}
 				await open('devices');
 				await page.locator('table.all tbody tr').filter({ hasText: /Fernseher Wohnzimmer|TV living room/ }).locator('a').click();

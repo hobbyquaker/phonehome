@@ -43,7 +43,7 @@ const files = (readdirSync(src, { recursive: true }) as string[]).filter((f) => 
 const names = /^(phonehome|NetBox|Pushover|English|Deutsch|MB|ms|PH_[A-Z_]+…|-----BEGIN CERTIFICATE-----|https:\/\/netbox\.example\.org)$/;
 const letters = /\p{L}{2}/u;
 /** Does a string of the program look like something a person reads? Names of classes, keys and addresses do not. */
-const prose = (s: string, w = s.trim()) => letters.test(w) && !names.test(w) && !w.startsWith('(prefers-') && (/[äöüÄÖÜß„“”…]/.test(w) || /(^|[\s(])\p{Lu}\p{Ll}+ \p{L}/u.test(w) || /\p{L}{2,}[.,:!?]? \p{L}{2,}/u.test(w) || /^\p{Lu}\p{Ll}{2,}[.!?]?$/u.test(w));
+const prose = (s: string, w = s.trim()) => letters.test(w) && !names.test(w) && !w.startsWith('(prefers-') && !w.startsWith('curl ') && (/[äöüÄÖÜß„“”…]/.test(w) || /(^|[\s(])\p{Lu}\p{Ll}+ \p{L}/u.test(w) || /\p{L}{2,}[.,:!?]? \p{L}{2,}/u.test(w) || /^\p{Lu}\p{Ll}{2,}[.!?]?$/u.test(w));
 /** Attributes a person sees or hears. */
 const shown = new Set(['title', 'label', 'placeholder', 'alt', 'aria-label', 'hint']);
 const code = new Set(['Escape', 'Tab', 'Home', 'End', 'Bearer']);

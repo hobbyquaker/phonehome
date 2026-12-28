@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { lang, languages, setLang, t, type Lang } from '../lib/text';
+	import Access from '../lib/Access.svelte';
 	import Kind from '../lib/Kind.svelte';
 	import { asError, post, put, type ApiError, type Level, type RuleSet, type Settings } from '../lib/api';
 	import { bytes, kindWords, levelWord, number, stamp, when } from '../lib/format';
@@ -92,6 +93,7 @@
 			{/if}
 		</div>
 		<Netbox netbox={o.netbox} again={l.again} />
+		<Access list={o.access} again={l.again} />
 		<div class="card">
 			<div class="hd"><h2>{t.settings.language}</h2></div>
 			<div class="choices">
