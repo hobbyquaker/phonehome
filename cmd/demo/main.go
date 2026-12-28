@@ -15,6 +15,7 @@ import (
 
 	"github.com/hobbyquaker/phonehome/internal/db"
 	"github.com/hobbyquaker/phonehome/internal/ingest"
+	"github.com/hobbyquaker/phonehome/internal/lang"
 	"github.com/hobbyquaker/phonehome/internal/notify"
 	"github.com/hobbyquaker/phonehome/internal/operators"
 	"github.com/hobbyquaker/phonehome/internal/rules"
@@ -25,9 +26,10 @@ import (
 
 func main() {
 	if len(os.Args) != 3 || os.Args[1] != "fill" && os.Args[1] != "feed" {
-		fmt.Fprintln(os.Stderr, "demo fill <directory>\ndemo feed <address>    (PHF_TOKEN_FILE)")
+		fmt.Fprintln(os.Stderr, "demo fill <directory>\ndemo feed <address>    (PHF_TOKEN_FILE)\nDEMO_LANG=de: German names for the devices")
 		os.Exit(2)
 	}
+	sim.English = os.Getenv("DEMO_LANG") != "de"
 	err := map[string]func(string) error{"fill": fill, "feed": feed}[os.Args[1]](os.Args[2])
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
@@ -58,7 +60,11 @@ func fill(dir string) error {
 	}
 	end := time.Now().In(zone)
 	h := sim.NewHouse(end.AddDate(0, 0, -70), end, 1)
-	in, err := ingest.New(ctx, st, rs, operators.Open(file), nil, notify.New(st, log, func() {}), log, ingest.Options{Keep: store.DefaultKeep, LearningDays: 28, Zone: zone, Now: h.Now})
+	msgs := notify.New(st, log, func() {})
+	if err := msgs.SetLang(ctx, map[bool]lang.Code{false: lang.DE, true: lang.EN}[sim.English]); err != nil {
+		return err
+	}
+	in, err := ingest.New(ctx, st, rs, operators.Open(file), nil, msgs, log, ingest.Options{Keep: store.DefaultKeep, LearningDays: 28, Zone: zone, Now: h.Now})
 	if err != nil {
 		return err
 	}

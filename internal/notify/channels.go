@@ -20,6 +20,8 @@ import (
 	"os"
 	"strings"
 	"time"
+
+	"github.com/hobbyquaker/phonehome/internal/lang"
 )
 
 // Pushover sends through pushover.net.
@@ -39,7 +41,7 @@ func (p *Pushover) Send(ctx context.Context, title, text string) error {
 	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	resp, err := client.Do(req)
 	if err != nil {
-		return fmt.Errorf("Pushover antwortet nicht: %w", err)
+		return lang.Errorf(err, "Pushover antwortet nicht")
 	}
 	defer resp.Body.Close()
 	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
@@ -55,7 +57,7 @@ func (p *Pushover) Send(ctx context.Context, title, text string) error {
 	for _, secret := range []string{p.Token, p.User} {
 		why = strings.ReplaceAll(why, secret, "…")
 	}
-	return fmt.Errorf("Pushover lehnt ab (%s) %s", resp.Status, why)
+	return lang.Errorf(nil, "Pushover lehnt ab (%s) %s", resp.Status, why)
 }
 
 // Mail sends through an SMTP server.
@@ -74,7 +76,7 @@ func (m *Mail) To() string    { return m.Receiver }
 func (m *Mail) Send(ctx context.Context, title, text string) (err error) {
 	defer func() {
 		if err != nil {
-			err = fmt.Errorf("Mail: %w", err)
+			err = lang.Errorf(err, "Mail")
 		}
 	}()
 	host, _, err := net.SplitHostPort(m.Addr)
@@ -91,7 +93,7 @@ func (m *Mail) Send(ctx context.Context, title, text string) (err error) {
 			return err
 		}
 		if !conf.RootCAs.AppendCertsFromPEM(pem) {
-			return errors.New("kein Zertifikat in der CA-Datei")
+			return lang.Errorf(nil, "kein Zertifikat in der CA-Datei")
 		}
 	}
 	conn, err := (&net.Dialer{}).DialContext(ctx, "tcp", m.Addr)
@@ -113,7 +115,7 @@ func (m *Mail) Send(ctx context.Context, title, text string) (err error) {
 	}
 	if m.TLS == "starttls" {
 		if ok, _ := c.Extension("STARTTLS"); !ok {
-			return errors.New("der Server bietet kein STARTTLS an, es wurde nichts gesendet")
+			return lang.Errorf(nil, "der Server bietet kein STARTTLS an, es wurde nichts gesendet")
 		}
 		if err := c.StartTLS(conf); err != nil {
 			return err

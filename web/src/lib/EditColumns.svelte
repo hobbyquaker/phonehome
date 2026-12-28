@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from './text';
 	import { tick } from 'svelte';
 	import { flip } from 'svelte/animate';
 	import { columns, type Choice } from './columns';
@@ -62,16 +63,16 @@
 <!-- On the window: the row moves in the document while it is pulled, and events on it would get lost. -->
 <svelte:window onpointermove={(e) => pull && (pull.y = e.clientY)} onpointerup={() => drop(true)} onpointercancel={() => drop(false)} />
 
-<Modal title="Spalten" {onclose}>
+<Modal title={t.columns.title} {onclose}>
 	<div class="body">
-		<p class="sub">Am Griff ziehen ändert die Reihenfolge. Der Name steht immer vorn. Die Auswahl gilt für diesen Browser.</p>
+		<p class="sub">{t.columns.intro}</p>
 		<ul class={['columns', pull && 'pulling']} bind:this={list}>
 			{#each order as k, i (k)}
 				<li class={{ pulled: pull?.key === k }} style:transform={pull?.key === k ? `translateY(${offset}px)` : undefined} animate:flip={{ duration: calm || pull?.key === k ? 0 : 140 }}>
 					<button
 						class="grip"
-						aria-label="{label(k)} verschieben, Platz {i + 1} von {order.length}"
-						title="Ziehen, oder mit den Pfeiltasten verschieben"
+						aria-label={t.columns.move(label(k), i + 1, order.length)}
+						title={t.columns.how}
 						onpointerdown={(e) => start(e, k)}
 						onkeydown={(e) => keys(e, i)}><Icon name="grip" /></button
 					>
@@ -80,5 +81,5 @@
 			{/each}
 		</ul>
 	</div>
-	<div class="foot"><button class="btn" disabled={!own} title="So viele Spalten, wie Platz haben" onclick={() => onchange(null)}>Automatisch</button><button class="btn pri" onclick={onclose}>Fertig</button></div>
+	<div class="foot"><button class="btn" disabled={!own} title={t.columns.automaticHint} onclick={() => onchange(null)}>{t.columns.automatic}</button><button class="btn pri" onclick={onclose}>{t.common.done}</button></div>
 </Modal>

@@ -9,10 +9,13 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 	_ "time/tzdata" // the time zones, for a system without them
+
+	"golang.org/x/crypto/bcrypt"
 
 	"github.com/hobbyquaker/phonehome/internal/store"
 )
@@ -27,6 +30,10 @@ type Config struct {
 
 	// Dev switches the sign-in off. Only on a loopback address.
 	Dev bool
+
+	// LoginUser and LoginHash: the one account with a password, instead of OpenID Connect. The hash is bcrypt.
+	LoginUser string
+	LoginHash string
 
 	OIDCIssuer       string
 	OIDCClientID     string
@@ -50,6 +57,7 @@ type Config struct {
 	MDNS          bool   // ask the devices for their model
 	LocalDNS      bool   // ask the DNS of the house for their names
 
+	// NetBox can also be set on the page; what is here wins.
 	NetboxURL    string
 	NetboxToken  string
 	NetboxCAFile string
@@ -210,9 +218,28 @@ func load(getenv func(string) string) (*Config, error) {
 		fail("PH_BASE_URL: must be https")
 	}
 
-	if c.Dev {
+	any := func(keys ...string) bool {
+		return slices.ContainsFunc(keys, func(k string) bool { return get(k, "") != "" })
+	}
+	password := any("PH_LOGIN_USER", "PH_LOGIN_PASSWORD_FILE")
+	oidc := any("PH_OIDC_ISSUER", "PH_OIDC_CLIENT_ID", "PH_OIDC_CLIENT_SECRET_FILE", "PH_ALLOWED_ACCOUNTS")
+	switch {
+	case c.Dev:
 		c.OIDCIssuer = ""
-	} else {
+	case password && oidc:
+		fail("two ways to sign in are set, and only one may be: either PH_LOGIN_USER and PH_LOGIN_PASSWORD_FILE, or PH_OIDC_… and PH_ALLOWED_ACCOUNTS. Take the others out")
+	case !password && !oidc:
+		fail("no start without a sign-in: set PH_LOGIN_USER and PH_LOGIN_PASSWORD_FILE for one account with a password, or PH_OIDC_ISSUER, PH_OIDC_CLIENT_ID, PH_OIDC_CLIENT_SECRET_FILE and PH_ALLOWED_ACCOUNTS for OpenID Connect")
+	case password:
+		c.LoginUser = get("PH_LOGIN_USER", "")
+		if c.LoginUser == "" || get("PH_LOGIN_PASSWORD_FILE", "") == "" {
+			fail("PH_LOGIN_USER and PH_LOGIN_PASSWORD_FILE: both are needed")
+		} else if c.LoginHash = secret("PH_LOGIN_PASSWORD_FILE"); c.LoginHash != "" {
+			if n, err := bcrypt.Cost([]byte(c.LoginHash)); err != nil || n < 10 || n > 15 || len(c.LoginHash) != 60 {
+				fail("PH_LOGIN_PASSWORD_FILE: this is not what `phonehome hash-password` prints. The file holds the hash, not the password")
+			}
+		}
+	default:
 		c.OIDCClientSecret = secret("PH_OIDC_CLIENT_SECRET_FILE")
 		if c.OIDCIssuer == "" || c.OIDCClientID == "" || get("PH_OIDC_CLIENT_SECRET_FILE", "") == "" {
 			fail("no start without a sign-in: set PH_OIDC_ISSUER, PH_OIDC_CLIENT_ID and PH_OIDC_CLIENT_SECRET_FILE")

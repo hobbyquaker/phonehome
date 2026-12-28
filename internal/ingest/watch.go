@@ -5,11 +5,11 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/hobbyquaker/phonehome/internal/lang"
 	"github.com/hobbyquaker/phonehome/internal/notify"
 	"github.com/hobbyquaker/phonehome/internal/rules"
 	"github.com/hobbyquaker/phonehome/internal/store"
@@ -46,6 +46,15 @@ type Item struct {
 	Known   bool     `json:"known,omitempty"` // only the country is new
 	// Silent: a DNS server that never answered. Nobody can say whether it is blocked or an old address of the router at home.
 	Silent bool `json:"silent,omitempty"`
+}
+
+// In returns the finding with its words in a language.
+func (f Finding) In(l lang.Code) Finding {
+	f.Top, f.Before, f.Items = l.Dest(f.Top), l.Dests(f.Before), slices.Clone(f.Items)
+	for i := range f.Items {
+		f.Items[i].Dest = l.Dest(f.Items[i].Dest)
+	}
+	return f
 }
 
 // Finding is the content of an event.
@@ -123,7 +132,7 @@ func (w *watcher) message(ctx context.Context, x *Info, rule string, f Finding) 
 		if message = "sent"; same > 0 || all >= perDayAll {
 			message = "held"
 		} else {
-			w.messages = append(w.messages, Message(x, rule, f, w.s.opt.BaseURL))
+			w.messages = append(w.messages, Message(w.s.msgs.Lang(), x, rule, f, w.s.opt.BaseURL))
 		}
 	}
 	return message, nil
@@ -217,7 +226,7 @@ func (w *watcher) foreignDNS(ctx context.Context, c *contact) error {
 	}
 	name := c.dest.Name
 	if c.dest.Key == "dns" && c.dest.Operator != "" {
-		name = "DNS bei " + c.dest.Operator
+		name = lang.DNSAt(c.dest.Operator)
 	}
 	id, f, state, err := w.open(ctx, c.info, RuleForeignDNS, 0)
 	if err != nil {
@@ -248,7 +257,7 @@ func (w *watcher) foreignDNS(ctx context.Context, c *contact) error {
 
 // itemKey finds the key of a destination in a finding of foreignDNS, without and with the operator.
 func itemKey(ctx context.Context, tx *sql.Tx, i Item) (dest, key string, err error) {
-	if op, isPort := strings.CutPrefix(i.Dest, "DNS bei "); isPort {
+	if op, isPort := lang.OperatorOfDNS(i.Dest); isPort {
 		return "dns", "dns " + op, nil
 	}
 	if i.Dest == "Fremdes DNS" {
@@ -358,45 +367,31 @@ func (w *watcher) upload(ctx context.Context, x *Info) error {
 	return w.add(ctx, x, RuleUpload, f)
 }
 
-func bytesText(n uint64) string {
-	x, unit := float64(n), "B"
-	for _, u := range []string{"kB", "MB", "GB", "TB"} {
-		if x < 1000 {
-			break
-		}
-		x, unit = x/1000, u
-	}
-	form := "%.0f %s"
-	if x < 10 && unit != "B" {
-		form = "%.1f %s"
-	}
-	return strings.Replace(fmt.Sprintf(form, x, unit), ".", ",", 1)
-}
-
 // Message puts a finding into words. The short text goes out of the house: it names no device and no destination.
-func Message(x *Info, rule string, f Finding, base string) notify.Message {
-	m := notify.Message{Reason: rule, Short: "Einzelheiten stehen in phonehome unter „Auffälliges“."}
+func Message(l lang.Code, x *Info, rule string, f Finding, base string) notify.Message {
+	m := notify.Message{Reason: rule, Short: l.T("Einzelheiten stehen in phonehome unter „Auffälliges“.")}
+	device := x.TitleIn(l)
 	names := func() string {
-		var l []string
+		var all []string
 		for _, i := range f.Items {
-			l = append(l, i.Dest)
+			all = append(all, l.Dest(i.Dest))
 		}
-		return strings.Join(l, ", ")
+		return strings.Join(all, ", ")
 	}
 	var text string
 	switch rule {
 	case RuleNewDevice:
-		m.Title = "Neues Gerät im Netz"
-		text = fmt.Sprintf("%s (%s) im Netz „%s“.", x.Title, x.MAC, f.Net)
+		m.Title = l.T("Neues Gerät im Netz")
+		text = l.T("%s (%s) im Netz „%s“.", device, x.MAC, f.Net)
 	case RuleUpload:
-		m.Title = "Ein Gerät sendet weit mehr als sonst"
-		text = fmt.Sprintf("%s: %s in einer Stunde, vor allem an %s. Üblich sind höchstens %s in der Stunde.", x.Title, bytesText(f.Up), f.Top, bytesText(f.Usual))
+		m.Title = l.T("Ein Gerät sendet weit mehr als sonst")
+		text = l.T("%s: %s in einer Stunde, vor allem an %s. Üblich sind höchstens %s in der Stunde.", device, l.Bytes(f.Up), l.Dest(f.Top), l.Bytes(f.Usual))
 	case RuleForeignDNS:
-		m.Title = "Ein Gerät umgeht unser DNS"
-		text = fmt.Sprintf("%s: %s.", x.Title, names())
+		m.Title = l.T("Ein Gerät umgeht unser DNS")
+		text = device + ": " + names() + "."
 	case RuleNewDest:
-		m.Title = "Ein Gerät spricht mit einem neuen Ziel"
-		text = fmt.Sprintf("%s: %s.", x.Title, names())
+		m.Title = l.T("Ein Gerät spricht mit einem neuen Ziel")
+		text = device + ": " + names() + "."
 	}
 	m.Text = text + "\n\n" + base + "/#/events"
 	return m

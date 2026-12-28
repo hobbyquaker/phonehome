@@ -3,6 +3,19 @@
 All notable changes to phonehome. Versions follow [semantic versioning](https://semver.org/); before 1.0 a new minor version may
 change settings, and says so here. The database is migrated automatically when a newer program starts.
 
+## 0.2.0 (2026-12-28)
+
+- **Sign-in without a provider:** one user with one password, set on the server by `phonehome hash-password`. Wrong passwords are limited by address. It is the alternative to OpenID Connect, not an
+  addition: exactly one of the two is on ([docs/sign-in.md](docs/sign-in.md)). Installations with OpenID Connect need no change.
+- **NetBox on the page:** address, token and CA under Settings, with "Test connection" and a switch to turn it off, and which role is which category. What is set by variables (`PH_NETBOX_…`, `PH_ROLE_KINDS`)
+  goes on working and wins; the page then only shows it. A token entered on the page is in the database and therefore in its backups.
+- **English and German:** the page is in English, or in German in a browser set to German, and can be switched under Settings. Messages, and names for dashboards, have a language of their own there; an installation
+  from before stays with German.
+- The database and its files can only be read by the service. If others could read them, the start changes that and says so.
+- The German README: [README.de.md](README.de.md).
+
+**Updating from 0.1.0:** replace the program and restart. No setting has to change. The way back is in [docs/deployment.md](docs/deployment.md#updating).
+
 ## 0.1.0 (2026-12-28)
 
 The first version.

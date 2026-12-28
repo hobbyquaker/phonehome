@@ -1,4 +1,5 @@
 // The types of the server's answers, and how to ask for them.
+import { lang, t, type Lang } from './text';
 
 export type Range = '24h' | '7d' | '30d' | '1y';
 export type Level = 'off' | 'totals' | 'services';
@@ -141,6 +142,20 @@ export interface RuleSet {
 	upload_factor: number;
 	upload_min_mb: number;
 }
+export interface Netbox {
+	on: boolean;
+	url: string;
+	ca: string;
+	/** The token itself is never told. */
+	has_token: boolean;
+	/** Set on the server: only to be read here. */
+	fixed: boolean;
+	fixed_roles: boolean;
+	roles: { role: string; kind: string; entries: number }[];
+	entries: number;
+	at: string | null;
+	error: string;
+}
 export interface Settings {
 	kinds: { kind: string; level: Level; default: Level; devices: number }[];
 	rules: RuleSet;
@@ -149,7 +164,9 @@ export interface Settings {
 	max_size: number;
 	host_days: number;
 	operators: { networks: number; at: string | null; configured: boolean; error: string };
-	netbox: { entries: number; at: string | null; error: string } | null;
+	netbox: Netbox;
+	/** Of messages and of the names for dashboards; the page has its own. */
+	language: Lang;
 	channels: { name: string; to: string }[];
 	messages: { id: number; channel: string; title: string; state: 'waiting' | 'sent' | 'failed'; error: string; created_at: string }[];
 }
@@ -171,16 +188,16 @@ export function onSignedOut(f: () => void) {
 	signedOut = f;
 }
 
-async function json<T>(method: string, path: string, body?: unknown): Promise<T> {
+async function json<T>(method: string, address: string, body?: unknown): Promise<T> {
 	let r: Response;
 	try {
-		r = await fetch('/api/' + path, {
+		r = await fetch(address, {
 			method,
-			headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
+			headers: { 'Accept-Language': lang, ...(body !== undefined && { 'Content-Type': 'application/json' }) },
 			body: body === undefined ? undefined : JSON.stringify(body)
 		});
 	} catch {
-		throw new ApiError(0, 'offline', 'Der Server antwortet nicht.');
+		throw new ApiError(0, 'offline', t.app.noAnswer + '.');
 	}
 	if (r.ok) return r.status === 204 ? (undefined as T) : r.json();
 	if (r.status === 401) signedOut();
@@ -188,11 +205,15 @@ async function json<T>(method: string, path: string, body?: unknown): Promise<T>
 		(x) => x.error,
 		() => null
 	);
-	throw new ApiError(r.status, e?.code ?? 'http', e?.message ?? `Der Server antwortet mit einem Fehler (${r.status}).`, e?.fields ?? {}, e?.detail ?? '');
+	throw new ApiError(r.status, e?.code ?? 'http', e?.message ?? t.app.httpError(r.status), e?.fields ?? {}, e?.detail ?? '');
 }
 
-export const get = <T>(path: string) => json<T>('GET', path);
-export const post = <T>(path: string, body: unknown = {}) => json<T>('POST', path, body);
-export const put = <T>(path: string, body: unknown) => json<T>('PUT', path, body);
-export const del = <T>(path: string) => json<T>('DELETE', path);
+export const get = <T>(path: string) => json<T>('GET', '/api/' + path);
+export const post = <T>(path: string, body: unknown = {}) => json<T>('POST', '/api/' + path, body);
+export const put = <T>(path: string, body: unknown) => json<T>('PUT', '/api/' + path, body);
+export const del = <T>(path: string) => json<T>('DELETE', '/api/' + path);
+/** The way in: the account at a provider, or the one password of this server. */
+export const signInWay = () => json<{ mode: 'oidc' | 'password' }>('GET', '/auth/mode');
+export const signIn = (username: string, password: string) => json<void>('POST', '/auth/password', { username, password });
+export const signOut = () => json<void>('POST', '/auth/logout');
 export const asError = (e: unknown) => (e instanceof ApiError ? e : new ApiError(0, 'internal', String(e)));

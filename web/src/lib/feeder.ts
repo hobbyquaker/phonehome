@@ -1,3 +1,4 @@
+import { t } from './text';
 import type { Feeder } from './api';
 import { ago } from './format';
 
@@ -5,17 +6,17 @@ import { ago } from './format';
 export function feederText(f: Feeder): string {
 	switch (f.state) {
 		case 'never':
-			return 'Der Zähler auf dem Router hat sich noch nie gemeldet.';
+			return t.feeder.never;
 		case 'late':
-			return `Der Zähler auf dem Router meldet sich nicht mehr, zuletzt ${ago(f.at)}.`;
+			return t.feeder.late(ago(f.at));
 		case 'not_counting':
-			return 'Der Router zählt keine Bytes: nf_conntrack_acct ist ausgeschaltet. Fehlende Zahlen heißen hier nicht, dass nichts gesendet wurde.';
+			return t.feeder.notCounting;
 		case 'error':
-			return 'Der Zähler auf dem Router läuft, meldet aber einen Fehler.';
+			return t.feeder.error;
 	}
 	const s = f.status;
-	if (f.clock) return 'Daten kommen, aber die Uhren von Router und Server gehen weit auseinander.';
-	if (s.skipped || s.aborted) return `Daten von ${ago(f.at)}, unvollständig: Die Tabelle der Verbindungen ist gerade zu groß.`;
-	if (s.lost_reports) return `Daten von ${ago(f.at)}, mit einer Lücke: Der Server war zu lange nicht erreichbar.`;
-	return `zählt, Daten ${ago(f.at)}`;
+	if (f.clock) return t.feeder.clock;
+	if (s.skipped || s.aborted) return t.feeder.tooLarge(ago(f.at));
+	if (s.lost_reports) return t.feeder.gap(ago(f.at));
+	return t.feeder.ok(ago(f.at));
 }

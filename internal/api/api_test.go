@@ -20,6 +20,8 @@ import (
 	"github.com/hobbyquaker/phonehome/internal/config"
 	"github.com/hobbyquaker/phonehome/internal/db"
 	"github.com/hobbyquaker/phonehome/internal/ingest"
+	"github.com/hobbyquaker/phonehome/internal/lang"
+	"github.com/hobbyquaker/phonehome/internal/netbox"
 	"github.com/hobbyquaker/phonehome/internal/notify"
 	"github.com/hobbyquaker/phonehome/internal/operators"
 	"github.com/hobbyquaker/phonehome/internal/rules"
@@ -36,6 +38,9 @@ type bench struct {
 	api *API
 	in  *ingest.Service
 	st  *store.Store
+	dir string
+
+	lang string
 }
 
 func setup(t *testing.T) *bench {
@@ -64,11 +69,18 @@ func setup(t *testing.T) *bench {
 	rs, _ := rules.Load("")
 	ops := operators.Open(cfg.OperatorsFile)
 	msgs := notify.New(st, log, func() {})
-	in, err := ingest.New(context.Background(), st, rs, ops, nil, msgs, log, ingest.Options{Keep: store.DefaultKeep, LearningDays: 28, NetKinds: map[string]string{"guests": "guest"}, Zone: time.UTC})
+	if err := msgs.SetLang(context.Background(), lang.DE); err != nil {
+		t.Fatal(err)
+	}
+	nb, err := netbox.Open(context.Background(), st, netbox.Env{}, filepath.Join(dir, "netbox.json"), log)
 	if err != nil {
 		t.Fatal(err)
 	}
-	b := &bench{t: t, in: in, st: st, api: New(cfg, st, in, au, al, nil, ops, msgs, NewHub(), log, nil)}
+	in, err := ingest.New(context.Background(), st, rs, ops, nb, msgs, log, ingest.Options{Keep: store.DefaultKeep, LearningDays: 28, NetKinds: map[string]string{"guests": "guest"}, Zone: time.UTC})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := &bench{t: t, in: in, st: st, dir: dir, lang: "de", api: New(cfg, st, in, au, al, nb, ops, msgs, NewHub(), log, nil)}
 	b.Server = httptest.NewServer(b.api.Handler())
 	t.Cleanup(b.Close)
 	return b
@@ -89,6 +101,7 @@ func (b *bench) call(method, path string, body any, out any) int {
 		b.t.Fatal(err)
 	}
 	r.Header.Set("Content-Type", "application/json")
+	r.Header.Set("Accept-Language", b.lang)
 	if path == "/feed/v1" {
 		r.Header.Set("Authorization", "Bearer "+token)
 	} else {

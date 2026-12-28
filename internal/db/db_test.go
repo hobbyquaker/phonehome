@@ -37,3 +37,34 @@ func TestPersonBecomesTwoKinds(t *testing.T) {
 		}
 	}
 }
+
+// An installation from before the page had two languages goes on in German; a new one starts in English.
+func TestLanguageOfBefore(t *testing.T) {
+	ctx := context.Background()
+	d, err := Open(ctx, filepath.Join(t.TempDir(), "x.db"), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	count := func(q string) (n int) {
+		if err := d.QueryRow(q).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	if count(`SELECT count(*) FROM settings WHERE key = 'language'`) != 0 {
+		t.Error("a new database has a language")
+	}
+	for _, q := range []string{`DELETE FROM schema_migrations WHERE version = 5`,
+		`INSERT INTO devices (mac, net, kind, first_seen, last_seen) VALUES ('00:00:5e:00:53:01', 'lan', 'tv', 1, 1)`} {
+		if _, err := d.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := Migrate(ctx, d); err != nil {
+		t.Fatal(err)
+	}
+	if count(`SELECT count(*) FROM settings WHERE key = 'language' AND value = '"de"'`) != 1 {
+		t.Error("the language changed")
+	}
+}

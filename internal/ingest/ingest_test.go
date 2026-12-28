@@ -9,11 +9,13 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/hobbyquaker/phonehome/internal/db"
+	"github.com/hobbyquaker/phonehome/internal/lang"
 	"github.com/hobbyquaker/phonehome/internal/notify"
 	"github.com/hobbyquaker/phonehome/internal/operators"
 	"github.com/hobbyquaker/phonehome/internal/rules"
@@ -704,5 +706,27 @@ func TestWeeks(t *testing.T) {
 	}
 	if b.one(`SELECT max(julianday('now')) FROM hosts WHERE slot <= ?`, b.st.Day(b.now)-30) != 0 {
 		t.Error("host names older than 30 days")
+	}
+}
+
+// What is kept is the same in every language; the words are chosen when somebody reads.
+func TestMessageInBothLanguages(t *testing.T) {
+	x := &Info{MAC: tvMAC, Title: lang.UnknownDevice("…53:01"), From: "mac"}
+	for rule, f := range map[string]Finding{
+		RuleNewDevice: {Net: "media"}, RuleUpload: {Up: 5e6, Usual: 1200000, Top: "Uhrzeit"},
+		RuleForeignDNS: {Items: []Item{{Dest: lang.DNSAt("Example")}}}, RuleNewDest: {Items: []Item{{Dest: "Nicht aufgeschlüsselt"}, {Dest: "Netflix"}}},
+	} {
+		en, de := Message(lang.EN, x, rule, f, "https://x.example"), Message(lang.DE, x, rule, f, "https://x.example")
+		for _, text := range []string{en.Title, en.Short, en.Text} {
+			if text == "" || regexp.MustCompile(`[äöüß„]|Gerät|Uhrzeit|DNS bei|eine[mr]? `).MatchString(text) {
+				t.Errorf("%s: %q", rule, text)
+			}
+		}
+		if de.Title == en.Title || !strings.Contains(de.Text, "Unbekanntes Gerät") || !strings.Contains(en.Text, "Unknown device") {
+			t.Errorf("%+v\n%+v", de, en)
+		}
+	}
+	if m := Message(lang.EN, x, RuleUpload, Finding{Up: 5e6, Usual: 1200000, Top: "Uhrzeit"}, ""); !strings.HasPrefix(m.Text, "Unknown device …53:01: 5.0 MB in one hour, most of it to Time. Usually it is at most 1.2 MB an hour.") {
+		t.Error(m.Text)
 	}
 }

@@ -3,10 +3,12 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"io/fs"
 	"log/slog"
 	"net"
@@ -16,6 +18,8 @@ import (
 	"path/filepath"
 	"syscall"
 	"time"
+
+	"golang.org/x/term"
 
 	"github.com/hobbyquaker/phonehome/internal/api"
 	"github.com/hobbyquaker/phonehome/internal/audit"
@@ -40,7 +44,7 @@ var version = "dev" // set by the build
 func main() {
 	showVersion := flag.Bool("version", false, "print the version and exit")
 	flag.Usage = func() {
-		fmt.Fprintf(flag.CommandLine.Output(), "phonehome                     the server\nphonehome update-operators    fetch the list of network operators (whole, nothing about us goes out)\nphonehome licenses            print the licence and the third-party notices\n")
+		fmt.Fprintf(flag.CommandLine.Output(), "phonehome                     the server\nphonehome update-operators    fetch the list of network operators (whole, nothing about us goes out)\nphonehome hash-password       asks for a password and prints the line for PH_LOGIN_PASSWORD_FILE\nphonehome licenses            print the licence and the third-party notices\n")
 		flag.PrintDefaults()
 	}
 	flag.Parse()
@@ -56,6 +60,8 @@ func main() {
 		err = run(log)
 	case "licenses":
 		_, err = os.Stdout.WriteString(licenses.Text)
+	case "hash-password":
+		err = hashPassword()
 	case "update-operators":
 		err = updateOperators(log)
 	default:
@@ -87,6 +93,62 @@ func updateOperators(log *slog.Logger) error {
 	return err
 }
 
+// hashPassword asks for a password and prints what belongs into the file of PH_LOGIN_PASSWORD_FILE.
+func hashPassword() error {
+	var first []byte
+	if in := int(os.Stdin.Fd()); term.IsTerminal(in) {
+		ask := func(what string) (b []byte, err error) {
+			fmt.Fprint(os.Stderr, what)
+			b, err = term.ReadPassword(in)
+			fmt.Fprintln(os.Stderr)
+			return b, err
+		}
+		var err error
+		if first, err = ask("New password: "); err != nil {
+			return err
+		}
+		again, err := ask("Once more: ")
+		if err != nil {
+			return err
+		}
+		if !bytes.Equal(first, again) {
+			return errors.New("the two are not the same")
+		}
+	} else {
+		var err error
+		if first, err = io.ReadAll(io.LimitReader(os.Stdin, 4096)); err != nil {
+			return err
+		}
+		first = bytes.TrimRight(first, "\r\n")
+	}
+	hash, err := auth.HashPassword(string(first))
+	if err == nil {
+		fmt.Println(hash)
+	}
+	return err
+}
+
+// private takes the rights of others off the database: with NetBox set on the page there is a token in it.
+func private(dir string, log *slog.Logger) error {
+	for _, name := range []string{"phonehome.db", "phonehome.db-wal", "phonehome.db-shm", "netbox.json"} {
+		path := filepath.Join(dir, name)
+		info, err := os.Stat(path)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if info.Mode().Perm()&0o077 != 0 {
+			log.Warn("others could read this file, it is only for the service now", "file", path, "was", info.Mode().Perm().String())
+			if err := os.Chmod(path, 0o600); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 func run(log *slog.Logger) error {
 	cfg, err := config.Load()
 	if err != nil {
@@ -110,6 +172,9 @@ func run(log *slog.Logger) error {
 	}
 	database, err := db.Open(ctx, filepath.Join(cfg.DataDir, "phonehome.db"), cfg.MaxBytes)
 	if err != nil {
+		return err
+	}
+	if err := private(cfg.DataDir, log); err != nil {
 		return err
 	}
 	defer database.Close()
@@ -139,11 +204,15 @@ func run(log *slog.Logger) error {
 	if err != nil || found.Size() == 0 {
 		log.Warn("without the lists of manufacturers devices are recognised by their name only: PH_VENDORS_DIR", "err", err)
 	}
-	var nb *netbox.Client
-	if cfg.NetboxURL != "" {
-		if nb, err = netbox.New(cfg.NetboxURL, cfg.NetboxToken, cfg.NetboxCAFile, filepath.Join(cfg.DataDir, "netbox.json")); err != nil {
+	env := netbox.Env{URL: cfg.NetboxURL, Token: cfg.NetboxToken, Roles: cfg.RoleKinds}
+	if cfg.NetboxURL != "" && cfg.NetboxCAFile != "" {
+		if env.CA, err = os.ReadFile(cfg.NetboxCAFile); err != nil {
 			return err
 		}
+	}
+	nb, err := netbox.Open(ctx, st, env, filepath.Join(cfg.DataDir, "netbox.json"), log)
+	if err != nil {
+		return err
 	}
 	hub := api.NewHub()
 	var channels []notify.Channel
@@ -154,9 +223,12 @@ func run(log *slog.Logger) error {
 		channels = append(channels, &notify.Mail{Addr: cfg.SMTPAddr, TLS: cfg.SMTPTLS, User: cfg.SMTPUser, Password: cfg.SMTPPassword, CAFile: cfg.SMTPCAFile, From: cfg.MailFrom, Receiver: cfg.MailTo})
 	}
 	msgs := notify.New(st, log, func() { hub.Send("messages") }, channels...)
+	if err := msgs.LoadLang(ctx); err != nil {
+		return err
+	}
 	keep := store.DefaultKeep
 	keep.Hosts = cfg.HostDays
-	in, err := ingest.New(ctx, st, rs, ops, nb, msgs, log, ingest.Options{Keep: keep, LearningDays: cfg.LearningDays, NetKinds: cfg.NetKinds, RoleKinds: cfg.RoleKinds, Detect: found, BaseURL: cfg.BaseURL, Zone: cfg.Zone})
+	in, err := ingest.New(ctx, st, rs, ops, nb, msgs, log, ingest.Options{Keep: keep, LearningDays: cfg.LearningDays, NetKinds: cfg.NetKinds, Detect: found, BaseURL: cfg.BaseURL, Zone: cfg.Zone})
 	if err != nil {
 		return err
 	}

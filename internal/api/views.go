@@ -11,6 +11,7 @@ import (
 
 	"github.com/hobbyquaker/phonehome/internal/httpx"
 	"github.com/hobbyquaker/phonehome/internal/ingest"
+	"github.com/hobbyquaker/phonehome/internal/lang"
 	"github.com/hobbyquaker/phonehome/internal/rules"
 	"github.com/hobbyquaker/phonehome/internal/store"
 	"github.com/hobbyquaker/phonehome/internal/wire"
@@ -86,8 +87,8 @@ type deviceJSON struct {
 	UsualUp   *int64    `json:"usual_up"`
 }
 
-func describe(x *ingest.Info) *deviceJSON {
-	return &deviceJSON{ID: x.ID, Name: x.Title, NameFrom: x.From, OwnName: x.Name, Kind: x.Kind, Auto: x.Auto, KindBy: x.KindBy, Vendor: x.Vendor, Model: x.Model, Level: x.Level.String(), MAC: x.MAC, Random: x.Random,
+func describe(l lang.Code, x *ingest.Info) *deviceJSON {
+	return &deviceJSON{ID: x.ID, Name: x.TitleIn(l), NameFrom: x.From, OwnName: x.Name, Kind: x.Kind, Auto: x.Auto, KindBy: x.KindBy, Vendor: x.Vendor, Model: x.Model, Level: x.Level.String(), MAC: x.MAC, Random: x.Random,
 		IP: x.IP, Net: x.Net, Role: x.Role, Link: x.Link, Hardware: x.Hardware, Location: x.Location, DNS: x.DNS, FirstSeen: time.Unix(x.FirstSeen, 0).UTC(), LastSeen: time.Unix(x.LastSeen, 0).UTC()}
 }
 
@@ -98,7 +99,7 @@ type destJSON struct {
 	Resolver bool   `json:"resolver"`
 }
 
-func (a *API) dests(ctx context.Context) (map[int64]*destJSON, error) {
+func (a *API) dests(ctx context.Context, l lang.Code) (map[int64]*destJSON, error) {
 	rows, err := a.store.DB().QueryContext(ctx, `SELECT id, kind, name, resolver FROM dests`)
 	if err != nil {
 		return nil, err
@@ -110,6 +111,7 @@ func (a *API) dests(ctx context.Context) (map[int64]*destJSON, error) {
 		if err := rows.Scan(&d.ID, &d.Kind, &d.Name, &d.Resolver); err != nil {
 			return nil, err
 		}
+		d.Name = l.Dest(d.Name)
 		out[d.ID] = &d
 	}
 	return out, rows.Err()
@@ -209,7 +211,7 @@ func (a *API) handleOverview(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	dests, err := a.dests(ctx)
+	dests, err := a.dests(ctx, lang.Of(r))
 	if err != nil {
 		return err
 	}
@@ -241,7 +243,7 @@ func (a *API) handleOverview(w http.ResponseWriter, r *http.Request) error {
 	list := a.ingest.Devices()
 	for i := range list {
 		x := &list[i]
-		d := describe(x)
+		d := describe(lang.Of(r), x)
 		out.Kinds[d.Kind]++
 		if hide[d.Kind] {
 			continue // from everything: tables, sums and what is usual
@@ -303,7 +305,7 @@ func (a *API) handleDevices(w http.ResponseWriter, r *http.Request) error {
 	out, index := []*deviceJSON{}, map[int64]*deviceJSON{}
 	list := a.ingest.Devices()
 	for i := range list {
-		d := describe(&list[i])
+		d := describe(lang.Of(r), &list[i])
 		index[d.ID] = d
 		out = append(out, d)
 	}
@@ -365,11 +367,11 @@ func (a *API) handleDevice(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	dests, err := a.dests(ctx)
+	dests, err := a.dests(ctx, lang.Of(r))
 	if err != nil {
 		return err
 	}
-	d := describe(x)
+	d := describe(lang.Of(r), x)
 	n := int((s.last-s.first)/s.per) + 1
 	starts, share := make([]time.Time, n), make([]float64, n)
 	for i := range starts {
@@ -438,6 +440,7 @@ func (a *API) handleDevice(w http.ResponseWriter, r *http.Request) error {
 		if country != "" && !slices.Contains(c.Countries, country) {
 			c.Countries = append(c.Countries, country)
 		}
+		operator = lang.Of(r).Dest(operator)
 		if operator != "" && operator != c.Name && !slices.Contains(c.Operators, operator) {
 			c.Operators = append(c.Operators, operator)
 		}
@@ -591,7 +594,7 @@ func (a *API) handleDest(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	dests, err := a.dests(r.Context())
+	dests, err := a.dests(r.Context(), lang.Of(r))
 	if err != nil {
 		return err
 	}
@@ -606,7 +609,7 @@ func (a *API) handleDest(w http.ResponseWriter, r *http.Request) error {
 	for i := range list {
 		for _, f := range flows {
 			if f.Device == list[i].ID {
-				d := describe(&list[i])
+				d := describe(lang.Of(r), &list[i])
 				d.Up, d.Down = f.Up, f.Down
 				out = append(out, d)
 			}

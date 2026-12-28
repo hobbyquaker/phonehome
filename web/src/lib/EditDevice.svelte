@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from './text';
 	import { ApiError, asError, del, put, type Device } from './api';
 	import { kinds, kindWord } from './format';
 	import Modal from './Modal.svelte';
@@ -41,25 +42,25 @@
 	}
 </script>
 
-<Modal title="Gerät einordnen" {onclose}>
+<Modal title={t.edit.title} {onclose}>
 	<form onsubmit={save}>
 		<div class="body">
-			<label class="field"><span>Name</span><input class="inp" data-first maxlength="60" placeholder={device.own_name ? '' : device.name} bind:value={name} /><small>Leer: der Name aus NetBox, vom Gerät selbst oder aus dem DHCP.</small></label>
+			<label class="field"><span>{t.common.name}</span><input class="inp" data-first maxlength="60" placeholder={device.own_name ? '' : device.name} bind:value={name} /><small>{t.edit.nameHint}</small></label>
 			<label class="field"
-				><span>Kategorie</span>
+				><span>{t.common.category}</span>
 				<select class="inp" bind:value={kind}>
-					<option value="">automatisch{device.auto ? ` (${kindWord(device.kind)})` : ''}</option>
+					<option value="">{t.edit.automatic(device.auto ? kindWord(device.kind) : '')}</option>
 					{#each Object.keys(kinds) as k (k)}<option value={k}>{kindWord(k)}</option>{/each}
-				</select><small>Die Kategorie entscheidet, wie genau gespeichert wird. Bei welchen Kategorien Dienste und Namen gespeichert werden, steht in den Einstellungen.</small></label
+				</select><small>{t.edit.kindHint}</small></label
 			>
-			{#if loses}<div class="note"><div>Für diese Kategorie gelten andere Regeln: Die bisherigen Ziele und Namen dieses Geräts werden dann endgültig gelöscht oder zu einer Summe zusammengefasst.</div></div>{/if}
+			{#if loses}<div class="note"><div>{t.edit.loses}</div></div>{/if}
 			<details class="danger">
-				<summary>Gerät vergessen</summary>
-				<p>Löscht alles, was über „{device.name}“ gespeichert ist. Sendet es wieder, erscheint es als neues Gerät.</p>
-				{#if forget}<button type="button" class="btn danger" disabled={busy} onclick={remove}>Endgültig löschen</button>{:else}<button type="button" class="btn" onclick={() => (forget = true)}>Vergessen …</button>{/if}
+				<summary>{t.edit.forget}</summary>
+				<p>{t.edit.forgetWhat(device.name)}</p>
+				{#if forget}<button type="button" class="btn danger" disabled={busy} onclick={remove}>{t.edit.forgetSure}</button>{:else}<button type="button" class="btn" onclick={() => (forget = true)}>{t.edit.forgetButton}</button>{/if}
 			</details>
 			<Notice {error} />
 		</div>
-		<div class="foot"><button type="button" class="btn" onclick={onclose}>Abbrechen</button><button class="btn pri" disabled={busy}>Speichern</button></div>
+		<div class="foot"><button type="button" class="btn" onclick={onclose}>{t.common.cancel}</button><button class="btn pri" disabled={busy}>{t.common.save}</button></div>
 	</form>
 </Modal>

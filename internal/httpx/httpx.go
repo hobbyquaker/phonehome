@@ -1,16 +1,18 @@
 // Package httpx holds what every handler needs: the error type with the contract's codes,
-// and JSON reading and writing. The messages are shown to the user, so they are German.
+// and JSON reading and writing. The messages are shown to the user; WriteError puts them into
+// the language of the request (internal/lang).
 package httpx
 
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"log/slog"
 	"mime"
 	"net/http"
 	"strings"
+
+	"github.com/hobbyquaker/phonehome/internal/lang"
 )
 
 // The error codes of the contract.
@@ -33,13 +35,29 @@ type Error struct {
 	Message string            `json:"message"`
 	Fields  map[string]string `json:"fields,omitempty"`
 	Detail  string            `json:"detail,omitempty"` // the original words of another program
+
+	args []any // for Message
 }
 
-func (e *Error) Error() string { return e.Code + ": " + e.Message }
+func (e *Error) Error() string { return e.Code + ": " + lang.EN.T(e.Message, e.args...) }
+
+// in returns a copy in a language, ready to be sent.
+func (e *Error) in(c lang.Code) *Error {
+	out := *e
+	out.Message, out.args = c.T(e.Message, e.args...), nil
+	out.Fields = nil
+	for k, v := range e.Fields {
+		if out.Fields == nil {
+			out.Fields = map[string]string{}
+		}
+		out.Fields[k] = c.T(v, e.args...)
+	}
+	return &out
+}
 
 // BadRequest is a 400 for requests that cannot be understood (broken JSON, bad parameter).
 func BadRequest(format string, args ...any) *Error {
-	return &Error{Status: http.StatusBadRequest, Code: CodeBadRequest, Message: fmt.Sprintf(format, args...)}
+	return &Error{Status: http.StatusBadRequest, Code: CodeBadRequest, Message: format, args: args}
 }
 
 // Unauthorized is the 401 for a missing or expired session.
@@ -49,27 +67,37 @@ func Unauthorized() *Error {
 
 // Forbidden is a 403: the caller is known but may not do this.
 func Forbidden(format string, args ...any) *Error {
-	return &Error{Status: http.StatusForbidden, Code: CodeForbidden, Message: fmt.Sprintf(format, args...)}
+	return &Error{Status: http.StatusForbidden, Code: CodeForbidden, Message: format, args: args}
 }
 
 // NotFound is a 404. Also the answer for things in projects the caller is not a member of.
 func NotFound(format string, args ...any) *Error {
-	return &Error{Status: http.StatusNotFound, Code: CodeNotFound, Message: fmt.Sprintf(format, args...)}
+	return &Error{Status: http.StatusNotFound, Code: CodeNotFound, Message: format, args: args}
 }
 
 // Conflict is a 409: the request is valid but the current state forbids it.
 func Conflict(format string, args ...any) *Error {
-	return &Error{Status: http.StatusConflict, Code: CodeConflict, Message: fmt.Sprintf(format, args...)}
+	return &Error{Status: http.StatusConflict, Code: CodeConflict, Message: format, args: args}
+}
+
+// TooMany is a 429.
+func TooMany(format string, args ...any) *Error {
+	return &Error{Status: http.StatusTooManyRequests, Code: "too_many", Message: format, args: args}
+}
+
+// Loses is a 409 for a change that would delete something: the page asks and sends it again with "confirm".
+func Loses(format string, args ...any) *Error {
+	return &Error{Status: http.StatusConflict, Code: "loses", Message: format, args: args}
 }
 
 // TooLarge is a 413.
 func TooLarge(format string, args ...any) *Error {
-	return &Error{Status: http.StatusRequestEntityTooLarge, Code: CodeTooLarge, Message: fmt.Sprintf(format, args...)}
+	return &Error{Status: http.StatusRequestEntityTooLarge, Code: CodeTooLarge, Message: format, args: args}
 }
 
 // Invalid is a 422 validation error for a single field.
-func Invalid(field, message string) *Error {
-	return &Error{Status: http.StatusUnprocessableEntity, Code: CodeValidation, Message: message,
+func Invalid(field, message string, args ...any) *Error {
+	return &Error{Status: http.StatusUnprocessableEntity, Code: CodeValidation, Message: message, args: args,
 		Fields: map[string]string{field: message}}
 }
 
@@ -78,7 +106,7 @@ func WriteJSON(w http.ResponseWriter, status int, v any) {
 	body, err := json.Marshal(v)
 	if err != nil {
 		slog.Error("httpx: encode response", "err", err)
-		http.Error(w, `{"error":{"code":"internal","message":"Interner Fehler. Einzelheiten stehen im Protokoll des Dienstes."}}`, http.StatusInternalServerError)
+		http.Error(w, `{"error":{"code":"internal","message":"Internal error."}}`, http.StatusInternalServerError)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -110,7 +138,7 @@ func WriteError(w http.ResponseWriter, r *http.Request, err error) {
 	if internal {
 		slog.ErrorContext(r.Context(), "request failed", "method", r.Method, "path", r.URL.Path, "err", err)
 	}
-	WriteJSON(w, e.Status, map[string]any{"error": e})
+	WriteJSON(w, e.Status, map[string]any{"error": e.in(lang.Of(r))})
 }
 
 // MaxBodyBytes limits JSON request bodies. Uploads have their own limit.

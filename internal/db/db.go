@@ -40,6 +40,7 @@ func Open(ctx context.Context, path string, maxBytes int64) (*sql.DB, error) {
 	q.Add("_pragma", "journal_mode(WAL)")
 	q.Add("_pragma", "synchronous(NORMAL)")
 	q.Add("_pragma", "foreign_keys(1)")
+	q.Add("_pragma", "secure_delete(FAST)") // a token that was replaced shall not stay behind in the page it was in
 	q.Add("_pragma", "journal_size_limit(4194304)")
 	if maxBytes > 0 {
 		q.Add("_pragma", fmt.Sprintf("max_page_count(%d)", maxBytes/PageSize))

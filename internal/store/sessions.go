@@ -54,6 +54,12 @@ func (s *Store) Session(ctx context.Context, token string) (*Identity, error) {
 	return &id, err
 }
 
+// DropSessions ends the sessions whose subject begins with prefix, except those of keep.
+func (s *Store) DropSessions(ctx context.Context, prefix, keep string) error {
+	_, err := s.db.ExecContext(ctx, `DELETE FROM sessions WHERE substr(subject, 1, length(?1)) = ?1 AND subject != ?2`, prefix, keep)
+	return err
+}
+
 // DeleteSession ends a session.
 func (s *Store) DeleteSession(ctx context.Context, token string) error {
 	_, err := s.db.ExecContext(ctx, `DELETE FROM sessions WHERE token_hash = ?`, hash(token))

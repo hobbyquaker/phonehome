@@ -15,7 +15,7 @@ phonehome watches the traffic of a home, and other people live there too. **Tell
 | Unnamed networks (`/24` or `/48`) | 7 days after the last contact | **never** | – |
 | Findings | a year | only "new device" | – |
 
-These are the defaults. They can be changed for each kind on the page. **Whoever chooses "Dienste" for phones sees where people go**; that is possible, and it is why it is
+These are the defaults. They can be changed for each kind on the page. **Whoever chooses "services" for phones sees where people go**; that is possible, and it is why it is
 not the default. Choosing less deletes the past at once: destinations, names and findings are gone, only sums stay.
 
 A console, TV or speaker belongs to somebody too: it shows when it is used, and what for.
@@ -23,12 +23,18 @@ A console, TV or speaker belongs to somebody too: it shows when it is used, and 
 ## About every device that is not a guest
 
 MAC and IP address, network, name in the DHCP lease, name and model it announces itself (mDNS), first and last time it was seen, and the name and kind given on the page.
-"Gerät vergessen" removes all of it. If the device talks again it appears again.
+"Forget device" removes all of it. If the device talks again it appears again.
 
 ## About those who sign in
 
 Name, user name and subject for as long as the session lasts (12 hours). `audit.log` in the data directory notes sign-ins and changes with user name and time.
 It is never shortened by itself.
+With one password instead of a provider, only the user name is known; what somebody types as a wrong name is not noted.
+
+## Secrets
+
+The password is only known as a hash in a file. The token for NetBox, if it was entered on the page, is in the database in clear text, and so in its backups; the page never shows it again.
+The data directory and the database can only be read by the service.
 
 ## Never
 
@@ -40,6 +46,7 @@ has only sums do not leave the router, and `:totals` in its settings cannot be l
 - `update-operators` fetches a public list from iptoasn.com, as a whole. Nothing is ever looked up one by one.
 - Messages, if set up. **Pushover** only learns what kind of thing happened, never which device or where to. **Mail** goes to your own address and names device, service
   and amounts; use it with a server you trust.
-- The provider of the sign-in learns who signs in and when, if it is outside.
+- The provider of the sign-in, if there is one, learns who signs in and when.
+- NetBox, if connected, is asked for its whole list every few minutes. It learns nothing about the traffic.
 
 Nothing else. The page loads nothing from other servers.

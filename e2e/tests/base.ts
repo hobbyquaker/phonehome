@@ -1,8 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { de } from '../../web/src/lib/text/de';
+import { en } from '../../web/src/lib/text/en';
 import { test as base, expect, type Locator, type Page } from '@playwright/test';
 
 export { expect };
+
+/** The texts of the page in the language of the project. */
+export const texts = () => (test.info().project.name === 'de' ? de : en);
 
 /** Every page is watched: an error in the console or a breach of the content security policy fails the test. */
 export const test = base.extend<{ page: Page }>({
@@ -18,7 +23,7 @@ export const test = base.extend<{ page: Page }>({
 	}
 });
 
-const token = () => readFileSync(join(process.env.E2E_DIR!, 'token'), 'utf8').trim();
+const token = () => readFileSync(join(process.env.E2E_DIR!, 'de', 'token'), 'utf8').trim();
 let seq = 0;
 /** Plays the feeder for something the demo does not do. */
 export async function report(page: Page, more: { devices: object[]; rows?: object[]; status?: object }) {
@@ -37,3 +42,10 @@ export const box = async (l: Locator) => {
 export const noSideways = async (page: Page) => {
 	expect(await page.evaluate(() => [document.documentElement.scrollWidth - innerWidth, document.querySelector('main')!.scrollWidth - document.querySelector('main')!.clientWidth])).toEqual([0, 0]);
 };
+/** Words that are cut off although nothing about them is long: buttons, tabs, headings of tables. */
+export const cutOff = (page: Page) =>
+	page.evaluate(() =>
+		[...document.querySelectorAll<HTMLElement>('button, nav a .t, th, th span, .btn, h1, h2, .kpi small, .kpi .l, .chip, dt, select')]
+			.filter((e) => e.offsetParent && e.clientWidth && !e.closest('svg') && !e.classList.contains('fold') && !e.classList.contains('kind') && !e.closest('td') && (e.scrollWidth > e.clientWidth + 1 || (getComputedStyle(e).whiteSpace === 'nowrap' && e.parentElement!.clientWidth && e.getBoundingClientRect().right > innerWidth + 1)))
+			.map((e) => e.innerText || e.tagName)
+	);

@@ -9,6 +9,7 @@ import (
 	"github.com/hobbyquaker/phonehome/internal/auth"
 	"github.com/hobbyquaker/phonehome/internal/httpx"
 	"github.com/hobbyquaker/phonehome/internal/ingest"
+	"github.com/hobbyquaker/phonehome/internal/lang"
 	"github.com/hobbyquaker/phonehome/internal/store"
 	"github.com/hobbyquaker/phonehome/internal/wire"
 )
@@ -41,13 +42,17 @@ func (a *API) handleState(w http.ResponseWriter, r *http.Request) error {
 		t := time.Unix(until, 0).UTC()
 		learning = &t
 	}
+	who := *auth.User(r.Context())
+	if a.cfg.Dev {
+		who.Name = lang.Of(r).T(who.Name)
+	}
 	things := 0
 	for _, x := range a.ingest.Devices() {
 		if x.Level == wire.Services {
 			things++
 		}
 	}
-	httpx.WriteJSON(w, http.StatusOK, map[string]any{"user": auth.User(r.Context()), "dev": a.cfg.Dev, "version": a.cfg.Version, "feeder": a.feeder(),
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"user": who, "dev": a.cfg.Dev, "version": a.cfg.Version, "feeder": a.feeder(),
 		"open_events": open, "learning_until": learning, "learning": until == 0 || a.now().Unix() < until, "things": things})
 	return nil
 }
@@ -106,7 +111,7 @@ func (a *API) handleFindings(w http.ResponseWriter, r *http.Request) error {
 	devices := map[int64]*deviceJSON{}
 	all := a.ingest.Devices()
 	for i := range all {
-		devices[all[i].ID] = describe(&all[i])
+		devices[all[i].ID] = describe(lang.Of(r), &all[i])
 	}
 	type eventJSON struct {
 		ID       int64          `json:"id"`
@@ -124,7 +129,7 @@ func (a *API) handleFindings(w http.ResponseWriter, r *http.Request) error {
 		if devices[e.Device] == nil {
 			continue
 		}
-		out = append(out, eventJSON{e.ID, e.Rule, devices[e.Device], time.Unix(e.At, 0).UTC(), time.Unix(e.Last, 0).UTC(), e.State == "ok", e.Learning, e.Message, e.Data})
+		out = append(out, eventJSON{e.ID, e.Rule, devices[e.Device], time.Unix(e.At, 0).UTC(), time.Unix(e.Last, 0).UTC(), e.State == "ok", e.Learning, e.Message, e.Data.In(lang.Of(r))})
 	}
 	httpx.WriteJSON(w, http.StatusOK, out)
 	return nil
@@ -170,17 +175,6 @@ func (a *API) handleSettings(w http.ResponseWriter, r *http.Request) error {
 	if opErr != nil {
 		ops["error"] = opErr.Error()
 	}
-	var nb map[string]any
-	if a.netbox != nil {
-		entries, at, err := a.netbox.Entries()
-		nb = map[string]any{"entries": len(entries), "at": nil, "error": ""}
-		if !at.IsZero() {
-			nb["at"] = at
-		}
-		if err != nil {
-			nb["error"] = err.Error()
-		}
-	}
 	channels := []map[string]string{}
 	for _, c := range a.msgs.Channels {
 		channels = append(channels, map[string]string{"name": c.Name(), "to": c.To()})
@@ -190,14 +184,15 @@ func (a *API) handleSettings(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"kinds": kinds, "rules": ruleSet, "rule_order": ingest.Rules, "size": size, "max_size": a.cfg.MaxBytes, "host_days": a.cfg.HostDays,
-		"operators": ops, "netbox": nb, "channels": channels, "messages": messages})
+		"operators": ops, "netbox": a.netboxJSON(lang.Of(r)), "language": a.msgs.Lang(), "channels": channels, "messages": messages})
 	return nil
 }
 
 func (a *API) handlePutSettings(w http.ResponseWriter, r *http.Request) error {
 	var in struct {
-		Levels map[string]string `json:"levels"`
-		Rules  *ingest.RuleSet   `json:"rules"`
+		Levels   map[string]string `json:"levels"`
+		Rules    *ingest.RuleSet   `json:"rules"`
+		Language lang.Code         `json:"language"` // of messages and dashboards
 	}
 	if err := httpx.Decode(w, r, &in); err != nil {
 		return err
@@ -209,6 +204,9 @@ func (a *API) handlePutSettings(w http.ResponseWriter, r *http.Request) error {
 			return httpx.Invalid("levels", "Diese Einstellung gibt es nicht.")
 		}
 		levels[k] = l
+	}
+	if in.Language != "" && !lang.Known(in.Language) {
+		return httpx.Invalid("language", "Diese Sprache gibt es nicht.")
 	}
 	if x := in.Rules; x != nil {
 		if x.UploadFactor < 2 || x.UploadFactor > 1000 || x.UploadMinMB < 1 || x.UploadMinMB > 1000000 {
@@ -223,8 +221,13 @@ func (a *API) handlePutSettings(w http.ResponseWriter, r *http.Request) error {
 		}
 		x.Notify = old.Notify
 	}
-	if err := a.audit.Write("settings", user(r), map[string]any{"levels": in.Levels, "rules": in.Rules}); err != nil {
+	if err := a.audit.Write("settings", user(r), map[string]any{"levels": in.Levels, "rules": in.Rules, "language": in.Language}); err != nil {
 		return err
+	}
+	if in.Language != "" {
+		if err := a.msgs.SetLang(r.Context(), in.Language); err != nil {
+			return err
+		}
 	}
 	if len(levels) > 0 {
 		if err := a.ingest.SetLevels(r.Context(), levels); err != nil {
@@ -261,7 +264,7 @@ func (a *API) handleTestMessage(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	if err := a.msgs.Test(r.Context(), in.Channel); err != nil {
-		return &httpx.Error{Status: http.StatusBadGateway, Code: "message", Message: "Die Testnachricht wurde nicht angenommen.", Detail: err.Error()}
+		return &httpx.Error{Status: http.StatusBadGateway, Code: "message", Message: "Die Testnachricht wurde nicht angenommen.", Detail: lang.Of(r).Err(err)}
 	}
 	httpx.NoContent(w)
 	return nil

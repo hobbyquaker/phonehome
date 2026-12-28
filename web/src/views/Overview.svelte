@@ -1,7 +1,8 @@
 <script lang="ts">
+	import { t } from '../lib/text';
 	import Flow, { type Node } from '../lib/Flow.svelte';
 	import type { Overview } from '../lib/api';
-	import { bytes, destName, grey, inRange, kinds, kindWord, kindWords, ranges, stamp } from '../lib/format';
+	import { bytes, destName, grey, inRange, kinds, kindWord, kindWords, percent, ranges, stamp } from '../lib/format';
 	import Icon from '../lib/Icon.svelte';
 	import Kind from '../lib/Kind.svelte';
 	import KindFilter, { remembered } from '../lib/KindFilter.svelte';
@@ -60,13 +61,13 @@
 		const left: Node[] = shown.map((k) => {
 			if (by === 'device') return { key: k, name: device[+k].name, href: link('device', k) };
 			const its = o.devices.filter((d) => d.kind === k);
-			return its.length === 1 ? { key: k, name: its[0].name, href: link('device', its[0].id) } : { key: k, name: `${its.length} ${kindWords(k)}`, href: opened(k), hint: 'Klick zeigt die einzelnen Geräte' };
+			return its.length === 1 ? { key: k, name: its[0].name, href: link('device', its[0].id) } : { key: k, name: t.overview.several(its.length, kindWords(k)), href: opened(k), hint: t.overview.eachDevice };
 		});
-		if (shown.length < order.length) left.push({ key: 'rest', name: `${order.length - shown.length} weitere Geräte`, grey: true, ...(group && { href: opened(group, true), hint: 'Klick zeigt alle' }) });
+		if (shown.length < order.length) left.push({ key: 'rest', name: t.overview.moreDevices(order.length - shown.length), grey: true, ...(group && { href: opened(group, true), hint: t.overview.clickAll }) });
 		const used = dests.filter((d) => d.v > 0);
 		const top = used.length > 9 ? used.slice(0, 8) : used;
 		const right: Node[] = top.map((d) => ({ key: String(d.id), name: destName(o.dests[d.id]), href: o.dests[d.id].kind === 'total' ? undefined : link('dest', d.id), grey: grey(o.dests[d.id]) }));
-		if (top.length < used.length) right.push({ key: 'rest', name: `${used.length - top.length} weitere Ziele`, grey: true });
+		if (top.length < used.length) right.push({ key: 'rest', name: t.overview.moreDests(used.length - top.length), grey: true });
 		const m: Record<string, { a: string; b: string; v: number; href?: string }> = {};
 		for (const f of o.flows) {
 			if (!f[dir]) continue;
@@ -78,57 +79,57 @@
 		// The data always flows from left to right: what is received comes from the destinations.
 		return dir === 'up' ? { left, right, bands } : { left: right, right: left, bands: bands.map(({ a, b, ...x }) => ({ a: b, b: a, ...x })) };
 	});
-	const usual = (u: [number, number] | undefined) => (u ? (bytes(u[0]) === bytes(u[1]) ? `üblich etwa ${bytes(u[0])}` : `üblich ${bytes(u[0])} bis ${bytes(u[1])}`) : 'was üblich ist, zeigt sich erst');
+	const usual = (u: [number, number] | undefined) => (u ? (bytes(u[0]) === bytes(u[1]) ? t.overview.usualAbout(bytes(u[0])) : t.overview.usual(bytes(u[0]), bytes(u[1]))) : t.overview.usualUnknown);
 	const max = $derived(dests[0]?.v || 1);
 	const totals = $derived(Object.entries(o?.totals ?? {}).sort((a, b) => b[1][0] - a[1][0]));
 </script>
 
 <div class="bar">
 	{#if group}
-		<a class="ibtn" href={link('overview')} aria-label="Zur Übersicht" title="Zur Übersicht"><Icon name="back" /></a>
+		<a class="ibtn" href={link('overview')} aria-label={t.common.toOverview} title={t.common.toOverview}><Icon name="back" /></a>
 		<h1>{kindWords(group)}</h1>
-	{:else}<h1>Wer sendet wie viel an wen</h1>{/if}
+	{:else}<h1>{t.overview.title}</h1>{/if}
 	<div class="sp"></div>
 	{#if !group}<KindFilter counts={o?.kinds ?? {}} hidden={hidden.list} onchange={(h) => (hidden.list = h)} />{/if}
-	<Seg label="Richtung" value={dir} options={[['up', 'Gesendet'], ['down', 'Empfangen']]} onpick={(v) => choose('dir', v)} />
-	<Seg label="Zeitraum" value={range()} options={ranges} onpick={(v) => choose('range', v)} />
+	<Seg label={t.overview.direction} value={dir} options={[['up', t.common.sent], ['down', t.common.received]]} onpick={(v) => choose('dir', v)} />
+	<Seg label={t.common.range} value={range()} options={ranges} onpick={(v) => choose('range', v)} />
 </div>
 <div class={['page', l.old && 'old']}>
 	<Notice error={l.error} retry={l.again} />
 	{#if o && app.state?.things === 0}
 		<div class="card empty">
-			<h1>Noch kein Gerät ist als IoT-Gerät eingeordnet</h1>
-			<p>Einzelne Dienste werden nur für IoT-Geräte und Fernseher gespeichert. Von allen anderen Geräten gibt es nur Summen, damit niemand überwacht wird. Sag bei Echos, Fernsehern und Co. einmal, was sie sind.</p>
-			<a class="btn pri" href="#/devices">Geräte einordnen</a>
+			<h1>{t.overview.noThings}</h1>
+			<p>{t.overview.noThingsWhy}</p>
+			<a class="btn pri" href="#/devices">{t.overview.sortDevices}</a>
 		</div>
 	{/if}
 	{#if none}
-		<div class="empty"><h1>Keine Kategorie ausgewählt</h1><button class="btn" onclick={() => (hidden.list = [])}>Alle auswählen</button></div>
+		<div class="empty"><h1>{t.overview.noKind}</h1><button class="btn" onclick={() => (hidden.list = [])}>{t.overview.allKinds}</button></div>
 	{:else if o}
 		<div class="kpi">
-			<div class="card"><span class="l">Gesendet</span><b>{bytes(sum.up)}</b><small>{usual(o.usual?.up)}</small></div>
-			<div class="card"><span class="l">Empfangen</span><b>{bytes(sum.down)}</b><small>{usual(o.usual?.down)}</small></div>
-			<div class="card"><span class="l">Dienst erkannt</span><b>{sum.known === null ? '–' : `${Math.round(sum.known * 100)} %`}</b><small>der Menge, sonst nur Betreiber</small></div>
-			<a class="card" href="#/events"><span class="l">Auffälliges</span><b>{app.state?.open_events ?? '–'}</b><small>{app.state?.learning ? 'die Lernphase läuft noch' : 'noch nicht angesehen'}</small></a>
+			<div class="card"><span class="l">{t.common.sent}</span><b>{bytes(sum.up)}</b><small>{usual(o.usual?.up)}</small></div>
+			<div class="card"><span class="l">{t.common.received}</span><b>{bytes(sum.down)}</b><small>{usual(o.usual?.down)}</small></div>
+			<div class="card"><span class="l">{t.overview.recognised}</span><b>{sum.known === null ? '–' : percent(sum.known)}</b><small>{t.overview.recognisedOf}</small></div>
+			<a class="card" href="#/events"><span class="l">{t.app.events}</span><b>{app.state?.open_events ?? '–'}</b><small>{app.state?.learning ? t.overview.learning : t.overview.notSeen}</small></a>
 		</div>
-		{#if o.covered < 0.9}<p class="sub gapnote">Gezählt wurde nur in {Math.round(o.covered * 100)} % dieses Zeitraums. Die Mengen sind also Mindestwerte.</p>{/if}
+		{#if o.covered < 0.9}<p class="sub gapnote">{t.overview.covered(percent(o.covered))}</p>{/if}
 		{#if !phone.on && flow && flow.bands.length}
 			<div class="card">
 				<div class="hd">
-					<h2>{dir === 'up' ? 'Gesendet' : 'Empfangen'} {inRange(o.range)}: {bytes(sum[dir])}</h2>
-					<span class="sub">Breite = Datenmenge. Grau: Nur der Betreiber ist bekannt, nicht der Dienst.</span>
+					<h2>{dir === 'up' ? t.common.sent : t.common.received} {inRange(o.range)}: {bytes(sum[dir])}</h2>
+					<span class="sub">{t.overview.legend}</span>
 					<div class="sp"></div>
-					{#if !group}<Seg label="Geräte zeigen als" value={by} options={[['kind', 'Gruppen'], ['device', 'Geräte']]} onpick={(v) => choose('by', v)} />{/if}
+					{#if !group}<Seg label={t.overview.showAs} value={by} options={[['kind', t.overview.groups], ['device', t.common.devices]]} onpick={(v) => choose('by', v)} />{/if}
 				</div>
-				<Flow {...flow} label="Datenmenge {dir === 'up' ? 'von Geräten zu Zielen' : 'von Zielen zu Geräten'}, dieselben Zahlen stehen in den Tabellen darunter" />
+				<Flow {...flow} label={dir === 'up' ? t.overview.flowUp : t.overview.flowDown} />
 			</div>
 		{/if}
 		<div class="two">
 			<div class="card">
-				<div class="hd"><h2>Ziele</h2><span class="sub">{dir === 'up' ? 'gesendet' : 'empfangen'} {inRange(o.range)}</span></div>
+				<div class="hd"><h2>{t.overview.dests}</h2><span class="sub">{dir === 'up' ? t.overview.sentWithin(inRange(o.range)) : t.overview.receivedWithin(inRange(o.range))}</span></div>
 				{#if dests.length}
 					<table class="fix dests">
-						<thead><tr><th>Ziel</th><th class="n">Gesendet</th><th class="n">Empfangen</th></tr></thead>
+						<thead><tr><th>{t.overview.dest}</th><th class="n">{t.common.sent}</th><th class="n">{t.common.received}</th></tr></thead>
 						<tbody>
 							{#each listed as d (d.id)}
 								{const x = $derived(o.dests[d.id])}
@@ -142,36 +143,36 @@
 							{/each}
 						</tbody>
 					</table>
-					{#if dests.length > 10}<button class="lnk more" onclick={() => (all = !all)}>{all ? 'Nur die zehn größten' : `Alle ${dests.length} Ziele`}</button>{/if}
-				{:else}<p class="sub">In diesem Zeitraum hat kein aufgeschlüsseltes Gerät etwas gesendet.</p>{/if}
+					{#if dests.length > 10}<button class="lnk more" onclick={() => (all = !all)}>{all ? t.overview.topTen : t.overview.allDests(dests.length)}</button>{/if}
+				{:else}<p class="sub">{t.overview.noDests}</p>{/if}
 			</div>
 			<div class="col">
 				<div class="card">
-					<div class="hd"><h2>Aufgeschlüsselte Geräte</h2><span class="sub">mit Zielen, {inRange(o.range)}</span></div>
+					<div class="hd"><h2>{t.overview.detailed}</h2><span class="sub">{t.overview.withDests(inRange(o.range))}</span></div>
 					{#if devices.length}
 						<table class="fix devs">
-							<thead><tr><th>Gerät</th><th class="n">Gesendet</th><th class="n">Empfangen</th><th class="n hide" title="Median der Zeiträume davor">sonst gesendet</th></tr></thead>
+							<thead><tr><th>{t.common.device}</th><th class="n">{t.common.sent}</th><th class="n">{t.common.received}</th><th class="n hide" title={t.overview.usualSentHint}>{t.overview.usualSent}</th></tr></thead>
 							<tbody>
 								{#each devices as d (d.id)}
 									<tr class="go" onclick={() => go(link('device', d.id))}><td title="{d.name}, {kindWord(d.kind)}"><a href={link('device', d.id)}>{d.name}</a><span class="hide"><Kind kind={d.kind} bare /></span></td><td class="n">{bytes(d.up)}</td><td class="n">{bytes(d.down)}</td><td class="n hide sub">{bytes(d.usual_up)}</td></tr>
 								{/each}
 							</tbody>
 						</table>
-					{:else}<p class="sub">Noch keines eingeordnet.</p>{/if}
+					{:else}<p class="sub">{t.overview.noneSorted}</p>{/if}
 				</div>
 				{#if !group || totals.length}
 				<div class="card">
-					<div class="hd"><h2>Nicht aufgeschlüsselt</h2><span class="sub">nur Summen, ohne Ziele</span></div>
+					<div class="hd"><h2>{t.overview.totals}</h2><span class="sub">{t.overview.totalsHint}</span></div>
 					{#if totals.length}
 						<table class="fix">
-							<thead><tr><th>Gruppe</th><th class="n">Gesendet</th><th class="n">Empfangen</th></tr></thead>
+							<thead><tr><th>{t.overview.group}</th><th class="n">{t.common.sent}</th><th class="n">{t.common.received}</th></tr></thead>
 							<tbody>{#each totals as [k, v] (k)}<tr><td><Kind kind={k} many={kindWords(k)} bare /></td><td class="n">{bytes(v[0])}</td><td class="n">{bytes(v[1])}</td></tr>{/each}</tbody>
 						</table>
-					{:else}<p class="sub">In diesem Zeitraum nichts.</p>{/if}
+					{:else}<p class="sub">{t.common.nothing}</p>{/if}
 				</div>
 				{/if}
 			</div>
 		</div>
-		<p class="sub">Seit {stamp(o.from)}. Verbindungen, Adressen und Verläufe von Namensanfragen werden nicht gespeichert, nur Summen.</p>
-	{:else if !l.error}<p class="sub">Lädt …</p>{/if}
+		<p class="sub">{t.overview.since(stamp(o.from))}</p>
+	{:else if !l.error}<p class="sub">{t.common.loading}</p>{/if}
 </div>

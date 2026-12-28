@@ -1,5 +1,5 @@
 // Pictures to look at: E2E_SHOTS=<directory> make e2e
-import { expect, test } from './base';
+import { expect, test, texts } from './base';
 const to = process.env.E2E_SHOTS;
 test.skip(!to, 'E2E_SHOTS is not set');
 
@@ -9,10 +9,11 @@ for (const [size, width, height] of [['desktop', 1440, 900], ['phone', 390, 844]
 		test.describe(`${size} ${theme}`, () => {
 			test.use({ viewport: { width, height }, colorScheme: theme, hasTouch: size === 'phone', isMobile: size === 'phone' });
 			test('pictures', async ({ page }) => {
+				const t = texts(), lang = test.info().project.name;
 				const shot = async (name: string) => {
-					await expect(page.getByText('Lädt …')).toHaveCount(0);
+					await expect(page.getByText(t.common.loading)).toHaveCount(0);
 					await expect(page.locator('.page.old')).toHaveCount(0);
-					await page.screenshot({ path: `${to}/${size}-${theme}-${name}.png` });
+					await page.screenshot({ path: `${to}/${lang}-${size}-${theme}-${name}.png` });
 				};
 				const open = async (path: string, name: string) => {
 					await page.goto('/#/' + path);
@@ -20,25 +21,25 @@ for (const [size, width, height] of [['desktop', 1440, 900], ['phone', 390, 844]
 					await shot(name);
 				};
 				await open('overview', 'overview');
-				await page.getByRole('button', { name: 'Empfangen' }).click();
+				await page.getByRole('button', { name: t.common.received }).click();
 				await shot('overview-received');
-				await page.getByRole('button', { name: 'Gesendet' }).click();
+				await page.getByRole('button', { name: t.common.sent }).click();
 				await page.locator('main').evaluate((m) => m.scrollTo(0, 560));
 				await shot('overview-below');
 				await open('overview?group=tv', 'group');
 				await open('devices', 'devices');
-				await page.getByRole('button', { name: 'Spalten' }).click();
+				await page.getByRole('button', { name: t.columns.title }).click();
 				await shot('columns');
 				await page.keyboard.press('Escape');
-				await page.locator('table.all tbody tr').filter({ hasText: 'Fernseher Wohnzimmer' }).locator('a').click();
+				await page.locator('table.all tbody tr').filter({ hasText: /Fernseher Wohnzimmer|TV living room/ }).locator('a').click();
 				await expect(page.locator('.chart').first()).toBeVisible();
-				await page.getByRole('button', { name: '30 Tage' }).click();
+				await page.getByRole('button', { name: t.time.ranges['30d'] }).click();
 				await shot('device');
 				await page.locator('.fold').first().click();
 				await expect(page.getByTestId('hosts')).toBeVisible();
 				await page.getByTestId('hosts').scrollIntoViewIfNeeded();
 				await shot('device-names');
-				await page.getByRole('button', { name: 'Einordnen' }).click();
+				await page.getByRole('button', { name: t.common.sort }).click();
 				await shot('edit');
 				await page.keyboard.press('Escape');
 				await open('events', 'events');

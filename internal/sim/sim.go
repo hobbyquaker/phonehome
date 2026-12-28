@@ -4,6 +4,7 @@
 package sim
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -28,8 +29,8 @@ const Operators = `198.18.1.0	198.18.1.255	16509	US	AMAZON-02 - Amazon.com, Inc.
 198.18.5.0	198.18.5.255	396982	US	GOOGLE-CLOUD-PLATFORM - Google LLC
 198.18.6.0	198.18.6.255	20940	NL	AKAMAI-ASN1 Akamai International B.V.
 198.18.7.0	198.18.7.255	13335	US	CLOUDFLARENET - Cloudflare, Inc.
-198.18.8.0	198.18.8.255	64500	DE	EXAMPLE-CAM Beispiel Kameradienst GmbH
-198.18.9.0	198.18.9.255	64501	CN	EXAMPLE-CAM-CN Beispiel Kameradienst Asia
+198.18.8.0	198.18.8.255	64500	DE	EXAMPLE-CAM Example Camera Service Ltd
+198.18.9.0	198.18.9.255	64501	CN	EXAMPLE-CAM-CN Example Camera Service Asia
 198.18.10.0	198.18.10.255	8075	US	MICROSOFT-CORP-MSN-AS-BLOCK - Microsoft Corporation
 198.18.11.0	198.18.11.255	714	US	APPLE-ENGINEERING - Apple Inc.
 198.18.12.0	198.18.12.255	24940	DE	HETZNER-AS Hetzner Online GmbH
@@ -85,7 +86,27 @@ func echo(mac byte, ip, name string, much float64) device {
 	}}
 }
 
+// English gives the household English names. The tests know the German ones.
+var English bool
+
+var english = map[string]string{
+	"Echo Küche": "Echo kitchen", "Echo Wohnzimmer": "Echo living room", "Echo Bad": "Echo bathroom", "Fernseher Wohnzimmer": "TV living room",
+	"Kamera-Zentrale": "Camera hub", "Waschmaschine": "Washing machine", "Geschirrspüler": "Dishwasher", "Drucker": "Printer", "Spielkonsole Kinderzimmer": "Console kids' room",
+	"tv-schlafzimmer-mit-einem-wirklich-sehr-langen-namen-vom-hersteller": "tv-bedroom-with-a-really-very-long-name-from-the-manufacturer",
+}
+
 func household() []device {
+	all := germans()
+	for i := range all {
+		if English {
+			all[i].name = cmp.Or(english[all[i].name], all[i].name)
+			all[i].lease = cmp.Or(english[all[i].lease], all[i].lease)
+		}
+	}
+	return all
+}
+
+func germans() []device {
 	return []device{
 		echo(0x01, "10.0.2.101", "Echo Küche", 1.7), echo(0x02, "10.0.2.102", "Echo Wohnzimmer", 1.4), echo(0x03, "10.0.2.103", "Echo Bad", .5), echo(0x04, "10.0.2.104", "", .8),
 		{mac: "00:00:5e:00:53:10", net: "media", ip: "10.0.2.110", ip6: "2001:db8:2::110", lease: "lgwebostv", kind: "tv", name: "Fernseher Wohnzimmer", habits: []habit{
@@ -215,7 +236,7 @@ func (h *House) Step(d time.Duration) {
 			share *= math.Exp(h.rnd.NormFloat64()*.35 - .06)
 			up, down := b.up*share, b.down*share
 			// The night in which the camera sent far too much.
-			if dev.name == "Kamera-Zentrale" && j == 1 && h.end.Sub(h.now) > 20*time.Hour && h.end.Sub(h.now) <= 20*time.Hour+48*time.Minute {
+			if dev.mac == "00:00:5e:00:53:13" && j == 1 && h.end.Sub(h.now) > 20*time.Hour && h.end.Sub(h.now) <= 20*time.Hour+48*time.Minute {
 				up += 2.1 * gb * d.Minutes() / 48
 			}
 			if up < 40 {

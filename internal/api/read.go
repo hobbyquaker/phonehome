@@ -87,7 +87,7 @@ func (a *API) handleRead(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, x := range a.ingest.Devices() {
 		if sum, ok := moved[x.ID]; ok {
-			b := readBusy{x.MAC, x.Title, x.Kind, sum, []readDest{}}
+			b := readBusy{x.MAC, x.TitleIn(a.msgs.Lang()), x.Kind, sum, []readDest{}}
 			// a phone or computer may be recorded with details for the page of its owner; that is not for everyone who sees a dashboard
 			if x.Level == wire.Services && x.Kind != "phone" && x.Kind != "computer" {
 				if b.Dests, _, err = a.readDests(r.Context(), slot, x.ID); err != nil {
@@ -146,6 +146,7 @@ func (a *API) readDests(ctx context.Context, slot, device int64) ([]readDest, am
 		if err := rows.Scan(&d.Name, &d.Kind, &d.Up, &d.Down, &d.Hour.Up, &d.Hour.Down); err != nil {
 			return nil, total, err
 		}
+		d.Name = a.msgs.Lang().Dest(d.Name)
 		total.Up, total.Down = total.Up+d.Up, total.Down+d.Down
 		if len(list) < maxRead {
 			list = append(list, d)

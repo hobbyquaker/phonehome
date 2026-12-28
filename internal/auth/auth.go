@@ -1,4 +1,4 @@
-// Package auth signs in through OpenID Connect, keeps to the fixed list of accounts and guards the API.
+// Package auth signs in, through OpenID Connect with a fixed list of accounts or with the one password, and guards the API.
 // The development mode has no sign-in at all; config only allows it on a loopback address.
 package auth
 
@@ -30,6 +30,9 @@ type Service struct {
 	// SignedOut is called after a sign-out.
 	SignedOut func(user string)
 
+	tries    limiter
+	checking sync.Mutex
+
 	oidcMu    sync.Mutex
 	oidc      *oidcClient
 	oidcErr   error
@@ -38,6 +41,14 @@ type Service struct {
 
 // New returns the service. The identity provider is contacted at the first sign-in, not here.
 func New(cfg *config.Config, st *store.Store, al *audit.Log, log *slog.Logger) (*Service, error) {
+	// Sessions of an older password end here, and all of them when the sign-in is by OpenID Connect now.
+	keep := ""
+	if cfg.LoginUser != "" {
+		keep = localSubject(cfg.LoginUser, cfg.LoginHash)
+	}
+	if err := st.DropSessions(context.Background(), localSub, keep); err != nil {
+		return nil, err
+	}
 	client, err := httpClient(cfg.OIDCCAFile)
 	if err != nil {
 		return nil, err
@@ -45,11 +56,14 @@ func New(cfg *config.Config, st *store.Store, al *audit.Log, log *slog.Logger) (
 	if cfg.Dev {
 		log.Warn("!!! PH_DEV is on: there is NO SIGN-IN. Everybody on this machine can see everything. For development only. !!!")
 	}
-	return &Service{cfg: cfg, store: st, audit: al, log: log, http: client, SignedOut: func(string) {}}, nil
+	return &Service{cfg: cfg, store: st, audit: al, log: log, http: client, SignedOut: func(string) {},
+		tries: limiter{now: time.Now, from: map[string][]time.Time{}}}, nil
 }
 
 // Register adds the /auth/ routes.
 func (s *Service) Register(mux *http.ServeMux) {
+	mux.HandleFunc("GET /auth/mode", s.handleMode)
+	mux.HandleFunc("POST /auth/password", s.handlePassword)
 	mux.HandleFunc("GET /auth/login", s.handleLogin)
 	mux.HandleFunc("GET /auth/callback", s.handleCallback)
 	mux.HandleFunc("POST /auth/logout", s.handleLogout)
@@ -76,8 +90,11 @@ func (s *Service) cookieName() string {
 	return "ph_session"
 }
 
-// allowed asks the fixed list. The subject never changes at the provider; the username may.
+// allowed asks the fixed list. The subject never changes at the provider; the username may. With a password only sessions made with the present one count.
 func (s *Service) allowed(id *store.Identity) bool {
+	if s.cfg.LoginUser != "" {
+		return id.Subject == localSubject(s.cfg.LoginUser, s.cfg.LoginHash)
+	}
 	return slices.Contains(s.cfg.Allowed, "sub:"+id.Subject) || (id.Username != "" && slices.Contains(s.cfg.Allowed, "user:"+id.Username))
 }
 

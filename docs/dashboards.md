@@ -35,6 +35,8 @@ A dashboard, Home Assistant or a script may ask what flowed to and from each des
 | 421 | the name in the address is not that of `PH_BASE_URL` |
 | 503 | the router does not report, or does not count. Said openly, because a gap must not look like silence |
 
+Names like "Unknown" or "DNS at Example" come in the language chosen for messages (Settings, Language); names of services and companies are the same in both.
+
 The token opens nothing else. [examples/nginx.conf](../examples/nginx.conf) limits the address in addition. New numbers come every five minutes; asking more often gives the same answer.
 A small `v1` promise: fields may be added, none is taken away or renamed.
 

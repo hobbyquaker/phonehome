@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/hobbyquaker/phonehome/internal/detect"
+	"github.com/hobbyquaker/phonehome/internal/lang"
 	"github.com/hobbyquaker/phonehome/internal/mdns"
 	"github.com/hobbyquaker/phonehome/internal/netbox"
 	"github.com/hobbyquaker/phonehome/internal/notify"
@@ -55,6 +56,14 @@ type Info struct {
 	Random             bool // a made-up MAC address, as phones use them
 }
 
+// TitleIn is the title in a language: only one the program made up itself has words in it.
+func (x *Info) TitleIn(l lang.Code) string {
+	if x.From == "mac" {
+		return l.Device(x.Title)
+	}
+	return x.Title
+}
+
 // RuleSet says which findings are worth a message, and the threshold of "much more than usual".
 type RuleSet struct {
 	Notify       map[string]bool `json:"notify"`
@@ -75,7 +84,8 @@ type Service struct {
 	store *store.Store
 	rules *rules.Set
 	ops   *operators.DB
-	nb    *netbox.Client // may be nil
+	nb    *netbox.Service   // may be nil
+	roles map[string]string // NetBox role in lower case → kind
 	msgs  *notify.Service
 	log   *slog.Logger
 	opt   Options
@@ -102,11 +112,11 @@ type Service struct {
 var DefaultRules = RuleSet{Notify: map[string]bool{RuleNewDevice: true, RuleUpload: true, RuleForeignDNS: false, RuleNewDest: false}, UploadFactor: 10, UploadMinMB: 200}
 
 // New reads what is known so far.
-func New(ctx context.Context, st *store.Store, rs *rules.Set, ops *operators.DB, nb *netbox.Client, msgs *notify.Service, log *slog.Logger, opt Options) (*Service, error) {
+func New(ctx context.Context, st *store.Store, rs *rules.Set, ops *operators.DB, nb *netbox.Service, msgs *notify.Service, log *slog.Logger, opt Options) (*Service, error) {
 	if opt.Now == nil {
 		opt.Now = time.Now
 	}
-	s := &Service{store: st, rules: rs, ops: ops, nb: nb, msgs: msgs, log: log, opt: opt, Changed: func(string) {}, dests: map[string]int64{"": 1},
+	s := &Service{store: st, rules: rs, ops: ops, nb: nb, msgs: msgs, log: log, opt: opt, roles: opt.RoleKinds, Changed: func(string) {}, dests: map[string]int64{"": 1},
 		hostIDs: map[string]int64{}, perDay: map[[2]int64]map[int64]bool{}, levels: map[string]wire.Level{}, unseen: map[string]bool{}}
 	for _, k := range store.Kinds {
 		s.levels[k.Key] = k.Level
@@ -146,28 +156,62 @@ func Random(mac string) bool { return len(mac) > 1 && strings.ContainsRune("26ae
 
 // describe works out name, kind and level of every device.
 func (s *Service) describe() {
-	byMAC, byIP := map[string]*netbox.Entry{}, map[string]*netbox.Entry{}
+	var entries []netbox.Entry
 	if s.nb != nil {
-		entries, at, _ := s.nb.Entries()
-		s.netboxAt = at
-		for i := range entries {
-			e := &entries[i]
-			for _, m := range e.MACs {
-				byMAC[m] = e
-			}
-			if e.IP != "" && len(e.MACs) == 0 {
-				byIP[e.IP] = e
-			}
+		entries, s.netboxAt, _ = s.nb.Entries()
+		s.roles = s.nb.Roles()
+	}
+	s.info = s.infos(entries)
+}
+
+func (s *Service) infos(entries []netbox.Entry) map[string]*Info {
+	byMAC, byIP := map[string]*netbox.Entry{}, map[string]*netbox.Entry{}
+	for i := range entries {
+		e := &entries[i]
+		for _, m := range e.MACs {
+			byMAC[m] = e
+		}
+		if e.IP != "" && len(e.MACs) == 0 {
+			byIP[e.IP] = e
 		}
 	}
-	s.info = make(map[string]*Info, len(s.devices))
+	info := make(map[string]*Info, len(s.devices))
 	for mac, d := range s.devices {
 		e := byMAC[mac]
 		if e == nil && d.IP != "" {
 			e = byIP[d.IP]
 		}
-		s.info[mac] = s.infoOf(d, e)
+		info[mac] = s.infoOf(d, e)
 	}
+	return info
+}
+
+// rank orders the levels by how much is stored.
+func rank(l wire.Level) int {
+	return map[wire.Level]int{wire.Off: 0, wire.Totals: 1, wire.Services: 2}[l]
+}
+
+// Loses says of how many devices less would be stored if NetBox said this instead: their details would be deleted.
+func (s *Service) Loses(entries []netbox.Entry, roles map[string]string) int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	defer func(now map[string]string) { s.roles = now }(s.roles)
+	s.roles = roles
+	n := 0
+	for mac, x := range s.infos(entries) {
+		if was := s.info[mac]; was != nil && rank(x.Level) < rank(was.Level) {
+			n++
+		}
+	}
+	return n
+}
+
+// Renew takes over what NetBox says after its settings have changed.
+func (s *Service) Renew(ctx context.Context) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	clear(s.unseen)
+	return s.adapt(ctx)
 }
 
 func (s *Service) infoOf(d *store.Device, e *netbox.Entry) *Info {
@@ -189,14 +233,14 @@ func (s *Service) infoOf(d *store.Device, e *netbox.Entry) *Info {
 	case found.Brand != "":
 		x.Title, x.From = found.Brand+" …"+d.MAC[9:], "vendor"
 	default:
-		x.Title, x.From = "Unbekanntes Gerät …"+d.MAC[12:], "mac"
+		x.Title, x.From = lang.UnknownDevice("…"+d.MAC[12:]), "mac"
 	}
 	if x.Auto {
 		switch {
 		case s.opt.NetKinds[d.Net] == "guest":
 			x.Kind, x.KindBy = "guest", "guest"
-		case e != nil && s.opt.RoleKinds[strings.ToLower(e.Role)] != "":
-			x.Kind, x.KindBy = s.opt.RoleKinds[strings.ToLower(e.Role)], "netbox"
+		case e != nil && s.roles[strings.ToLower(e.Role)] != "":
+			x.Kind, x.KindBy = s.roles[strings.ToLower(e.Role)], "netbox"
 		case e != nil && e.Kind == "vm": // a virtual machine or container, whatever its role is called
 			x.Kind, x.KindBy = "server", "netbox"
 		case found.Kind != "":

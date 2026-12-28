@@ -36,7 +36,7 @@ type API struct {
 	ingest *ingest.Service
 	auth   *auth.Service
 	audit  *audit.Log
-	netbox *netbox.Client // nil: not configured
+	netbox *netbox.Service
 	ops    *operators.DB
 	msgs   *notify.Service
 	hub    *Hub
@@ -48,8 +48,8 @@ type API struct {
 	refusedAt time.Time
 }
 
-// New wires the parts. nb may be nil.
-func New(cfg *config.Config, st *store.Store, in *ingest.Service, au *auth.Service, al *audit.Log, nb *netbox.Client, ops *operators.DB, msgs *notify.Service, hub *Hub, log *slog.Logger, files fs.FS) *API {
+// New wires the parts.
+func New(cfg *config.Config, st *store.Store, in *ingest.Service, au *auth.Service, al *audit.Log, nb *netbox.Service, ops *operators.DB, msgs *notify.Service, hub *Hub, log *slog.Logger, files fs.FS) *API {
 	in.Changed = hub.Send
 	return &API{cfg: cfg, store: st, ingest: in, auth: au, audit: al, netbox: nb, ops: ops, msgs: msgs, hub: hub, log: log, page: newPage(files), now: time.Now}
 }
@@ -83,6 +83,10 @@ func (a *API) Handler() http.Handler {
 	route("POST /api/events/{id}/open", func(w http.ResponseWriter, r *http.Request) error { return a.settle(w, r, false) })
 	route("GET /api/settings", a.handleSettings)
 	route("PUT /api/settings", a.handlePutSettings)
+	route("PUT /api/netbox", a.handlePutNetbox)
+	route("POST /api/netbox/test", a.handleTestNetbox)
+	route("POST /api/netbox/off", a.handleNetboxOff)
+	route("PUT /api/netbox/roles", a.handlePutRoles)
 	route("POST /api/learning/end", a.handleEndLearning)
 	route("POST /api/messages/test", a.handleTestMessage)
 	api.HandleFunc("GET /api/stream", func(w http.ResponseWriter, r *http.Request) {
@@ -225,15 +229,7 @@ func (a *API) Background(ctx context.Context) {
 			}
 		})
 	})
-	if a.netbox != nil {
-		wg.Go(func() {
-			loop(15*time.Minute, func() {
-				if err := a.netbox.Refresh(ctx); err != nil && ctx.Err() == nil {
-					a.log.Warn("netbox", "err", err)
-				}
-			})
-		})
-	}
+	wg.Go(func() { a.netbox.Run(ctx) })
 	wg.Wait()
 }
 

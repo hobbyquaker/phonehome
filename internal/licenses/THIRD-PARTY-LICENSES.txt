@@ -10,7 +10,7 @@ build only joins and shortens the files of the web interface); their source code
 Components by licence:
     1  Apache-2.0
     1  Apache-2.0 AND BSD-3-Clause
-    8  BSD-3-Clause
+   10  BSD-3-Clause
     1  BSD-3-Clause AND MIT
     1  BSD-3-Clause AND public domain
     3  MIT
@@ -1440,10 +1440,14 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ================================================================================
 Go standard library and runtime (Go module)
     https://go.dev/dl/
+golang.org/x/crypto v0.62.0 (Go module)
+    https://pkg.go.dev/golang.org/x/crypto@v0.62.0
 golang.org/x/net v0.65.0 (Go module)
     https://pkg.go.dev/golang.org/x/net@v0.65.0
 golang.org/x/sys v0.51.0 (Go module)
     https://pkg.go.dev/golang.org/x/sys@v0.51.0
+golang.org/x/term v0.49.0 (Go module)
+    https://pkg.go.dev/golang.org/x/term@v0.49.0
 Licence: BSD-3-Clause
 --------------------------------------------------------------------------------
 

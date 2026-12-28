@@ -102,6 +102,8 @@ func newIssuer(t *testing.T) *issuer {
 }
 
 type fixture struct {
+	s     *Service
+	st    *store.Store
 	t     *testing.T
 	is    *issuer
 	cfg   *config.Config
@@ -124,10 +126,12 @@ func newFixture(t *testing.T) *fixture {
 		t.Fatal(err)
 	}
 	f.cfg = &config.Config{OIDCIssuer: f.is.URL, OIDCClientID: "client", OIDCClientSecret: "s3cret", Allowed: []string{"sub:u-1", "user:friend"}}
-	s, err := New(f.cfg, store.New(database), al, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	f.st = store.New(database)
+	s, err := New(f.cfg, f.st, al, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}
+	f.s = s
 	mux := http.NewServeMux()
 	s.Register(mux)
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, "page "+r.URL.RawQuery) }) //nolint:errcheck

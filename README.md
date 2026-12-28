@@ -3,6 +3,7 @@
 </p>
 <h1 align="center">phonehome</h1>
 <p align="center"><b>Which device at home sends how much to whom?</b></p>
+<p align="center">English · <a href="README.de.md">Deutsch</a></p>
 
 The speaker in the kitchen, the TV, the camera, the washing machine: all of them talk to somebody all day. phonehome shows how much,
 and to whom, and says something when a device suddenly behaves differently. It reads the counters your Linux router keeps anyway. No
@@ -15,8 +16,7 @@ packet capture, no cloud, no agent on the devices.
   </picture>
 </p>
 
-> **State:** young. It runs in one household and is shared as it is. **The page is in German only**; documents, logs and settings are in
-> English. The pictures show an invented household, the same one as in the demo.
+> **State:** young. It runs in one household and is shared as it is. The page speaks English and German; the documents are in English. The pictures show an invented household, the same one as in the demo.
 
 ## What it does
 
@@ -31,7 +31,7 @@ Pushover or e-mail.
 
 | | |
 | --- | --- |
-| <picture><source media="(prefers-color-scheme: light)" srcset="docs/screenshots/device-light.png"><img src="docs/screenshots/device.png" alt="One device over 30 days"></picture> **Every device over time.** What it sent and received, by service, for a day up to a year. Below it how each service was recognised, in which country, and the host names. | <picture><source media="(prefers-color-scheme: light)" srcset="docs/screenshots/devices-light.png"><img src="docs/screenshots/devices.png" alt="All devices with their kind, address and amounts"></picture> **Knows your devices.** Speakers, TVs, consoles, appliances, cameras and phones are recognised by mDNS, DHCP name and manufacturer; names and rooms can come from NetBox. What you choose yourself wins. |
+| <picture><source media="(prefers-color-scheme: light)" srcset="docs/screenshots/device-light.png"><img src="docs/screenshots/device.png" alt="One device over 30 days"></picture> **Every device over time.** What it sent and received, by service, for a day up to a year. Below it how each service was recognised, in which country, and the host names. | <picture><source media="(prefers-color-scheme: light)" srcset="docs/screenshots/devices-light.png"><img src="docs/screenshots/devices.png" alt="All devices with their kind, address and amounts"></picture> **Knows your devices.** Speakers, TVs, consoles, appliances, cameras and phones are recognised by mDNS, DHCP name and manufacturer; names and rooms can come from NetBox, connected on the page. What you choose yourself wins. |
 | <picture><source media="(prefers-color-scheme: light)" srcset="docs/screenshots/settings-light.png"><img src="docs/screenshots/settings.png" alt="Settings: how closely each kind of device is recorded"></picture> **You decide how closely.** Services, only sums, or nothing at all, for each kind of device. | <picture><source media="(prefers-color-scheme: light)" srcset="docs/screenshots/phone-overview-light.png"><img src="docs/screenshots/phone-overview.png" alt="The overview on the phone" width="190"></picture> <picture><source media="(prefers-color-scheme: light)" srcset="docs/screenshots/phone-events-light.png"><img src="docs/screenshots/phone-events.png" alt="Unusual traffic on the phone" width="190"></picture> **On the phone too,** in a layout of its own, dark and light. [More pictures](docs/gallery.md) |
 
 ## Try it
@@ -61,7 +61,7 @@ flowchart LR
 - **`phonehome-feeder`** runs on the router. Once a minute it reads the kernel's table of connections (conntrack), adds up in memory, and sends
   the sums. It opens no port, writes nothing to disk and touches neither firewall nor DNS. If the server is away, it keeps the sums of some hours.
 - **`phonehome`** runs on another machine, in a small container for example. It knows which operator and which service is behind an address, stores
-  the sums in one SQLite file, looks for the unusual, and serves the page behind your OpenID Connect sign-in.
+  the sums in one SQLite file, looks for the unusual, and serves the page behind a sign-in: one password, or your OpenID Connect provider.
 - **Names (optional):** an address in a cloud says little. The feeder can read the **answers** of the router's own DNS server, so that
   "Amazon cloud" becomes "Alexa" ([docs/dns-names.md](docs/dns-names.md)).
 
@@ -86,7 +86,7 @@ as a whole. The database stays small, about 22 MB after a year with 30 devices. 
 ## What it cannot do
 
 - See **what** is sent, or which app on a TV sends it.
-- Name everything. Without a host name only the operator of a cloud is certain. Then the page says "Dienst unbekannt" instead of guessing.
+- Name everything. Without a host name only the operator of a cloud is certain. Then the page says "service unknown" instead of guessing.
 - See traffic that does not pass the router: between devices of one network, or over a mobile connection.
 - Protect. It watches; it blocks nothing.
 
@@ -96,8 +96,10 @@ You need
 
 - a router with **Linux** on which you can run a program as root, amd64 or arm64 (a self-built one, for example, with Debian and nftables or iptables). Routers
   without root access, such as a FRITZ!Box, and those with BSD, such as OPNsense, do not work;
-- a machine or container for the server, 512 MB of memory are plenty, with a **reverse proxy** that does TLS;
-- an **OpenID Connect provider** for the sign-in; there is no sign-in of its own. Tried with authentik, Keycloak, Authelia and Pocket ID: [docs/oidc.md](docs/oidc.md).
+- a machine or container for the server, 512 MB of memory are plenty, with a **reverse proxy** that does TLS.
+
+For the sign-in one user with one password is enough. If you have an **OpenID Connect provider**, use that instead; tried with authentik, Keycloak, Authelia and Pocket ID:
+[docs/sign-in.md](docs/sign-in.md).
 
 It has been in use with one self-built Debian router. **OpenWrt** should work but was only tried in a container; what is known is in
 [docs/deployment.md](docs/deployment.md#openwrt).
@@ -111,8 +113,8 @@ back. The programs are in the [releases](https://github.com/hobbyquaker/phonehom
 | | |
 | --- | --- |
 | [Installation](docs/deployment.md) | server, reverse proxy, container, feeder on the router, updating, backup, when something is wrong |
-| [Sign-in](docs/oidc.md) | OpenID Connect step by step for four providers, private CA, error messages |
-| [All settings](docs/configuration.md) | every variable of server and feeder |
+| [Sign-in](docs/sign-in.md) | one password; or [OpenID Connect](docs/oidc.md) step by step for four providers, private CA, error messages |
+| [All settings](docs/configuration.md) | every variable of server and feeder, NetBox |
 | [Privacy](docs/privacy.md) | what is stored about whom, how long, and what leaves the house |
 | [Names from DNS](docs/dns-names.md) | how "Amazon cloud" becomes "Alexa" |
 | [Dashboards](docs/dashboards.md) | read access for a dashboard, monitoring |

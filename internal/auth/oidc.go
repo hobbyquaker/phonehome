@@ -98,7 +98,7 @@ func (s *Service) loginFailed(w http.ResponseWriter, r *http.Request, code strin
 }
 
 func (s *Service) handleLogin(w http.ResponseWriter, r *http.Request) {
-	if s.cfg.Dev {
+	if s.cfg.Dev || s.cfg.LoginUser != "" {
 		http.Redirect(w, r, "/", http.StatusSeeOther)
 		return
 	}
@@ -114,7 +114,7 @@ func (s *Service) handleLogin(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Service) handleCallback(w http.ResponseWriter, r *http.Request) {
-	if s.cfg.Dev {
+	if s.cfg.Dev || s.cfg.LoginUser != "" {
 		http.Redirect(w, r, "/", http.StatusSeeOther)
 		return
 	}

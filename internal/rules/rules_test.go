@@ -3,11 +3,34 @@ package rules
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
+	"github.com/hobbyquaker/phonehome/internal/lang"
 	"github.com/hobbyquaker/phonehome/internal/operators"
+	"github.com/hobbyquaker/phonehome/internal/wire"
 )
+
+// TestEnglish: a name that is a word and not a brand has an English form.
+func TestEnglish(t *testing.T) {
+	s, err := Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	word := regexp.MustCompile(`[äöüß]|-Cloud| und |Uhrzeit|daten\b|berichte\b`)
+	for _, r := range s.Rules {
+		if word.MatchString(r.Name) && lang.EN.Dest(r.Name) == r.Name {
+			t.Error("no English for", r.Name)
+		}
+	}
+	db := operators.Open("/nonexistent")
+	for _, d := range []Dest{s.Resolve(db, wire.Many, "", nil), s.Resolve(db, "198.18.0.0/24", "web", nil), s.Resolve(db, "198.18.0.0/24", wire.NTP, nil), s.Resolve(db, "198.18.0.0/24", wire.DNS, nil)} {
+		if lang.EN.Dest(d.Name) == d.Name {
+			t.Error("no English for", d.Name)
+		}
+	}
+}
 
 func TestResolve(t *testing.T) {
 	dir := t.TempDir()

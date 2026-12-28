@@ -1,9 +1,10 @@
 <script lang="ts">
+	import { t } from '../lib/text';
 	import EditDevice from '../lib/EditDevice.svelte';
 	import type { Device } from '../lib/api';
 	import { columns, fitting, loadChoice, nameColumn, saveChoice, widthOf, type Choice, type Column } from '../lib/columns';
 	import EditColumns from '../lib/EditColumns.svelte';
-	import { inRange, kindWord, plural, ranges } from '../lib/format';
+	import { inRange, kindWord, ranges } from '../lib/format';
 	import Kind from '../lib/Kind.svelte';
 	import KindFilter, { remembered } from '../lib/KindFilter.svelte';
 	import Icon from '../lib/Icon.svelte';
@@ -42,18 +43,18 @@
 </script>
 
 <div class="bar">
-	<h1>Geräte</h1>
+	<h1>{t.common.devices}</h1>
 	<span class="chip">{l.data ? list.length : '…'}</span>
 	<div class="sp"></div>
-	<Seg label="Zeitraum" value={range()} options={ranges} onpick={(v) => choose('range', v)} />
+	<Seg label={t.common.range} value={range()} options={ranges} onpick={(v) => choose('range', v)} />
 </div>
 <div class={['page', l.old && 'old']}>
 	<Notice error={l.error} retry={l.again} />
 	<div class="tools">
-		<input class="inp" type="search" placeholder="Name, Adresse, Netz …" aria-label="Geräte filtern" value={route.query.q ?? ''} oninput={(e) => choose('q', e.currentTarget.value)} />
+		<input class="inp" type="search" placeholder={t.devices.search} aria-label={t.devices.filter} value={route.query.q ?? ''} oninput={(e) => choose('q', e.currentTarget.value)} />
 		<KindFilter {counts} hidden={hidden.list} onchange={(h) => (hidden.list = h)} />
-		<button class="btn" onclick={() => (choosing = true)}><Icon name="columns" />Spalten</button>
-		<span class="sub">{open ? `${plural(open, 'Gerät ist', 'Geräte sind')} noch nicht eingeordnet, davon gibt es nur Summen.` : ''}</span>
+		<button class="btn" onclick={() => (choosing = true)}><Icon name="columns" />{t.columns.title}</button>
+		<span class="sub">{open ? t.devices.unsorted(open) : ''}</span>
 	</div>
 	{#if l.data}
 		{#if list.length}
@@ -79,9 +80,9 @@
 					</tbody>
 				</table>
 			</div></div>
-		{:else if l.data.devices.length}<div class="empty"><h1>Nichts passt zum Filter</h1><button class="btn" onclick={() => (choose('q', ''), (hidden.list = []))}>Filter leeren</button></div>
-		{:else}<div class="empty"><h1>Noch kein Gerät</h1><p>Geräte erscheinen von selbst, sobald der Zähler auf dem Router Daten schickt.</p><a class="btn" href="#/settings">Zustand ansehen</a></div>{/if}
-	{:else if !l.error}<p class="sub">Lädt …</p>{/if}
+		{:else if l.data.devices.length}<div class="empty"><h1>{t.devices.noMatch}</h1><button class="btn" onclick={() => (choose('q', ''), (hidden.list = []))}>{t.devices.clear}</button></div>
+		{:else}<div class="empty"><h1>{t.devices.none}</h1><p>{t.devices.noneWhy}</p><a class="btn" href="#/settings">{t.common.seeState}</a></div>{/if}
+	{:else if !l.error}<p class="sub">{t.common.loading}</p>{/if}
 </div>
 {#if edit}<EditDevice device={edit} onclose={() => (edit = null)} />{/if}
 {#if choosing}<EditColumns {choice} own={own !== null} onchange={(c) => (saveChoice(c), (own = c))} onclose={() => (choosing = false)} />{/if}

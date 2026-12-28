@@ -7,8 +7,10 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
+	"sync/atomic"
 	"time"
 
+	"github.com/hobbyquaker/phonehome/internal/lang"
 	"github.com/hobbyquaker/phonehome/internal/store"
 )
 
@@ -35,6 +37,7 @@ type Service struct {
 	log      *slog.Logger
 	Channels []Channel
 	changed  func()
+	lang     atomic.Value // lang.Code
 	wake     chan struct{}
 	// Waits are the pauses after a failed try; after the last one it is given up.
 	Waits []time.Duration
@@ -44,6 +47,37 @@ type Service struct {
 func New(st *store.Store, log *slog.Logger, changed func(), channels ...Channel) *Service {
 	return &Service{store: st, log: log, Channels: channels, changed: changed, wake: make(chan struct{}, 1),
 		Waits: []time.Duration{20 * time.Second, 2 * time.Minute, 15 * time.Minute}}
+}
+
+const keyLang = "language"
+
+// Lang is the language of messages, and of what dashboards read. English until somebody chooses.
+func (s *Service) Lang() lang.Code {
+	if c, ok := s.lang.Load().(lang.Code); ok {
+		return c
+	}
+	return lang.EN
+}
+
+// LoadLang reads the choice.
+func (s *Service) LoadLang(ctx context.Context) error {
+	c := lang.EN
+	if err := s.store.Setting(ctx, keyLang, &c); err != nil {
+		return err
+	}
+	if lang.Known(c) {
+		s.lang.Store(c)
+	}
+	return nil
+}
+
+// SetLang changes and stores it.
+func (s *Service) SetLang(ctx context.Context, c lang.Code) error {
+	if err := s.store.SetSetting(ctx, keyLang, c); err != nil {
+		return err
+	}
+	s.lang.Store(c)
+	return nil
 }
 
 // Add queues a message for every channel. It does not wait and returns no error: there is nobody who could use it.
@@ -95,7 +129,7 @@ func (s *Service) Flush(ctx context.Context) {
 		}
 		i := slices.IndexFunc(s.Channels, func(c Channel) bool { return c.Name() == m.Channel })
 		if i < 0 {
-			err = fmt.Errorf("dieser Weg ist nicht mehr eingerichtet")
+			err = lang.Errorf(nil, "dieser Weg ist nicht mehr eingerichtet")
 		} else {
 			err = s.send(ctx, s.Channels[i], m.Title, m.Body)
 		}
@@ -107,9 +141,9 @@ func (s *Service) Flush(ctx context.Context) {
 		case err == nil:
 			m.State, m.Error = store.MessageSent, ""
 		case i < 0 || m.Tries > len(s.Waits):
-			m.State, m.Error = store.MessageFailed, err.Error()
+			m.State, m.Error = store.MessageFailed, s.Lang().Err(err)
 		default:
-			m.Error, m.NextAt = err.Error(), time.Now().Add(s.Waits[m.Tries-1])
+			m.Error, m.NextAt = s.Lang().Err(err), time.Now().Add(s.Waits[m.Tries-1])
 		}
 		if err != nil {
 			s.log.Warn("message not sent", "channel", m.Channel, "try", m.Tries, "err", err)
@@ -135,9 +169,10 @@ func (s *Service) send(ctx context.Context, c Channel, title, text string) (err 
 
 // Test sends at once and returns the error.
 func (s *Service) Test(ctx context.Context, channel string) error {
+	l := s.Lang()
 	for _, c := range s.Channels {
 		if c.Name() == channel {
-			return s.send(ctx, c, "phonehome: Test", "Das ist eine Testnachricht. Der Weg funktioniert.")
+			return s.send(ctx, c, l.T("phonehome: Test"), l.T("Das ist eine Testnachricht. Der Weg funktioniert."))
 		}
 	}
 	return store.ErrNotFound

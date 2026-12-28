@@ -1,7 +1,7 @@
 # Signing in with OpenID Connect
 
-phonehome has no accounts and no passwords of its own. It leaves the sign-in to an OpenID Connect provider and then compares the account with
-a fixed list. Without a provider it does not start (only the demo does).
+With this way phonehome leaves the sign-in to an OpenID Connect provider and then compares the account with a fixed list. If you have no provider, use
+[one password](sign-in.md) instead.
 
 **Tried with** authentik (in daily use), Keycloak 26.8, Authelia 4.39 and Pocket ID 3.5 (each in a container on 2026-12-28, behind Caddy with a private CA: sign-in,
 an account that is not on the list, sign-out). Other providers should work if they can do what follows; nobody has tried them.
@@ -136,7 +136,7 @@ NetBox and mail have settings of their own (`PH_NETBOX_CA_FILE`, `PH_SMTP_CA_FIL
 
 - A sign-in lasts **12 hours**, then the provider is asked again. This cannot be changed. The cookie is `__Host-ph_session`: only for this host, only over
   HTTPS, not readable for scripts. The database holds only its hash.
-- **Signing out ends the session of phonehome, not that of the provider.** If you are still signed in there, the next click on "Anmelden" lets you in without a question.
+- **Signing out ends the session of phonehome, not that of the provider.** If you are still signed in there, the next click on "Sign in" lets you in without a question.
 - Somebody whose account is locked at the provider keeps the session for up to 12 hours. Faster: take the account off `PH_ALLOWED_ACCOUNTS` and restart.
 - Everybody out: `sqlite3 /var/lib/phonehome/phonehome.db 'DELETE FROM sessions'`.
 - If the provider is away nobody can sign in, but open sessions and the counting go on.
@@ -148,25 +148,27 @@ The page only says roughly what happened. The reason is in the journal: `journal
 
 | On the page | In the journal | What to do |
 | --- | --- | --- |
-| Der Anmeldedienst antwortet nicht | `did not match the issuer URL returned by provider` | write `PH_OIDC_ISSUER` as the provider does; usually the slash at the end |
+| The sign-in service does not answer | `did not match the issuer URL returned by provider` | write `PH_OIDC_ISSUER` as the provider does; usually the slash at the end |
 | | `certificate signed by unknown authority` | [`PH_OIDC_CA_FILE`](#a-certificate-authority-of-your-own) |
 | | `404 Not Found` | wrong slug or realm in the issuer |
 | | `no such host`, `connection refused` | the server of phonehome cannot reach the provider, even if your browser can |
-| Die Anmeldung konnte nicht geprüft werden | `code exchange: … Invalid client credentials` (`invalid_client` with others) | wrong client secret, or the hash instead of the secret |
+| The sign-in could not be checked | `code exchange: … Invalid client credentials` (`invalid_client` with others) | wrong client secret, or the hash instead of the secret |
 | | `id token: … expired` or `before the nbf` | the clocks of the two machines differ |
-| Beim Anmeldedienst ist … kein Signaturschlüssel eingestellt | `signs with a shared secret, select a signing key` | choose a signing key at the provider |
-| Der Anmeldedienst hat die Anmeldung abgelehnt | what the provider says about it | grant type, scopes, or the person may not use the application |
-| Dieses Konto ist hier nicht freigegeben | `account not in PH_ALLOWED_ACCOUNTS: sub:… user:…` | add one of the two forms, restart |
-| Die Anmeldung ist abgelaufen … | `reason=state` | more than ten minutes on the page of the provider, or cookies are blocked. Try again |
+| The sign-in service has no signing key set … | `signs with a shared secret, select a signing key` | choose a signing key at the provider |
+| The sign-in service has refused the sign-in | what the provider says about it | grant type, scopes, or the person may not use the application |
+| This account is not allowed here | `account not in PH_ALLOWED_ACCOUNTS: sub:… user:…` | add one of the two forms, restart |
+| The sign-in has expired … | `reason=state` | more than ten minutes on the page of the provider, or cookies are blocked. Try again |
 
 **The provider itself shows an error** about the redirect URI: it is not exactly `PH_BASE_URL` plus `/auth/callback`.
-**"Dieser Name gehört nicht zu diesem Dienst (PH_BASE_URL)"** (status 421): the reverse proxy does not pass on the name; `proxy_set_header Host $host`.
+**"This name does not belong to this service (PH_BASE_URL)"** (status 421): the reverse proxy does not pass on the name; `proxy_set_header Host $host`.
 
 phonehome does not start at all, and says so in the journal:
 
 | Message | Meaning |
 | --- | --- |
-| `no start without a sign-in: set PH_OIDC_ISSUER, …` | one of the three settings is missing |
+| `no start without a sign-in: …` | nothing of it is set |
+| `PH_OIDC_…: …` | one of the three settings is missing |
+| `two ways to sign in are set: …` | `PH_LOGIN_…` is set, too: [sign-in.md](sign-in.md) |
 | `PH_ALLOWED_ACCOUNTS: "alice" must look like sub:<subject> or user:<username>` | write `user:alice` |
 | `PH_OIDC_CLIENT_SECRET_FILE: open …: no such file or directory` (or `permission denied`) | path, or rights of the file |
 | `PH_BASE_URL: must be https` | the sign-in only works behind TLS |

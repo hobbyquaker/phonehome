@@ -1,7 +1,8 @@
 <script lang="ts">
 	// Stacked bars over time. Slots in which nothing was counted are shaded: a gap must not look like silence.
+	import { t } from './text';
 	import type { Range } from './api';
-	import { bytes, clock, shortDay } from './format';
+	import { bytes, clock, percent, shortDay } from './format';
 	import { tooltip } from './Tip.svelte';
 
 	export interface Stack {
@@ -27,7 +28,7 @@
 	const bar = $derived(Math.max(2, Math.min(24, slot - 2)));
 	const base = $derived(height - foot);
 	const Y = (v: number) => base - (v / axis.max) * (base - head);
-	const name = (i: number) => (range === '24h' ? clock(starts[i]) : range === '1y' ? `Woche ab ${shortDay(starts[i])}` : shortDay(starts[i]));
+	const name = (i: number) => (range === '24h' ? clock(starts[i]) : range === '1y' ? t.time.weekOf(shortDay(starts[i])) : shortDay(starts[i]));
 	const every = $derived(Math.max(1, Math.ceil(46 / slot)));
 
 	/** The segments of one bar from below; 2 px of surface between them, only the top one is rounded. */
@@ -48,14 +49,14 @@
 	};
 	const lines = (i: number) =>
 		covered[i] < 0.02 && !sums[i]
-			? [name(i), 'nicht gezählt']
-			: [`${name(i)}: ${bytes(sums[i])}`, ...[...stacks].reverse().filter((s) => s.values[i] > 0).map((s) => `${s.name}: ${bytes(s.values[i])}`), ...(covered[i] < 0.9 ? [`nur ${Math.round(covered[i] * 100)} % der Zeit gezählt`] : [])];
+			? [name(i), t.common.notCounted]
+			: [`${name(i)}: ${bytes(sums[i])}`, ...[...stacks].reverse().filter((s) => s.values[i] > 0).map((s) => `${s.name}: ${bytes(s.values[i])}`), ...(covered[i] < 0.9 ? [t.chart.partly(percent(covered[i]))] : [])];
 </script>
 
 <div class="chart" bind:clientWidth={width}>
 	<svg viewBox="0 0 {width} {height}" {height} role="img" aria-label={label}>
-		{#each axis.ticks as t (t)}
-			<line x1={left - 6} x2={width} y1={Y(t)} y2={Y(t)} /><text class="m" x={left - 12} y={Y(t) + 4} text-anchor="end">{bytes(t)}</text>
+		{#each axis.ticks as v (v)}
+			<line x1={left - 6} x2={width} y1={Y(v)} y2={Y(v)} /><text class="m" x={left - 12} y={Y(v) + 4} text-anchor="end">{bytes(v)}</text>
 		{/each}
 		{#each starts as s, i (s)}
 			{const x = $derived(left + i * slot + (slot - bar) / 2)}

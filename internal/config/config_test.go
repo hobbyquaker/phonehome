@@ -1,6 +1,7 @@
 package config
 
 import (
+	"cmp"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -41,6 +42,35 @@ func TestConfig(t *testing.T) {
 			t.Errorf("%s=%q accepted", x[0], x[1])
 		} else if strings.Contains(err.Error(), "abc") {
 			t.Error("a secret in the message:", err)
+		}
+	}
+}
+
+func TestOneWayIn(t *testing.T) {
+	dir, env := files(t)
+	if err := os.WriteFile(dir+"/hash", []byte("$2a$12$"+strings.Repeat("a", 53)+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	base := map[string]string{"PH_BASE_URL": env["PH_BASE_URL"], "PH_FEED_TOKEN_FILE": env["PH_FEED_TOKEN_FILE"]}
+	for name, c := range map[string]struct {
+		more map[string]string
+		want string // in the error; empty: starts
+	}{
+		"password":          {map[string]string{"PH_LOGIN_USER": "me", "PH_LOGIN_PASSWORD_FILE": dir + "/hash"}, ""},
+		"neither":           {nil, "no start without a sign-in"},
+		"both":              {map[string]string{"PH_LOGIN_USER": "me", "PH_LOGIN_PASSWORD_FILE": dir + "/hash", "PH_OIDC_ISSUER": "https://auth.example.org"}, "two ways to sign in"},
+		"a list left over":  {map[string]string{"PH_LOGIN_USER": "me", "PH_LOGIN_PASSWORD_FILE": dir + "/hash", "PH_ALLOWED_ACCOUNTS": "user:me"}, "two ways to sign in"},
+		"no file":           {map[string]string{"PH_LOGIN_USER": "me"}, "both are needed"},
+		"no name":           {map[string]string{"PH_LOGIN_PASSWORD_FILE": dir + "/hash"}, "both are needed"},
+		"the password":      {map[string]string{"PH_LOGIN_USER": "me", "PH_LOGIN_PASSWORD_FILE": dir + "/token"}, "hash-password"},
+		"half of the other": {map[string]string{"PH_OIDC_ISSUER": "https://auth.example.org"}, "PH_OIDC_CLIENT_ID"},
+	} {
+		got, err := load(func(k string) string { return cmp.Or(c.more[k], base[k]) })
+		if c.want == "" && (err != nil || got.LoginUser != "me" || len(got.LoginHash) != 60) || c.want != "" && (err == nil || !strings.Contains(err.Error(), c.want)) {
+			t.Errorf("%s: %v", name, err)
+		}
+		if err != nil && strings.Contains(err.Error(), "tttt") {
+			t.Error("the content of the file is in the message")
 		}
 	}
 }

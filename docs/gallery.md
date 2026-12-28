@@ -1,6 +1,6 @@
 # More pictures
 
-The invented household of `make demo`. The page is in German.
+The invented household of `make demo`. [Auf Deutsch](gallery.de.md)
 
 **Received instead of sent:** the category of game consoles, opened. The data flows from left to right, so the services are on the left.
 

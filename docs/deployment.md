@@ -59,7 +59,13 @@ A proxy in a container of its own cannot reach that address. Give it the network
 
 ### Sign-in
 
-Set up a client at your OpenID Connect provider with the redirect URI `https://phonehome.example.org/auth/callback`, put issuer, client ID and the allowed accounts into
+**One user, one password** needs nothing else. `phonehome hash-password` asks for the password and prints its hash; the name goes into `phonehome.env` (`PH_LOGIN_USER`, `PH_LOGIN_PASSWORD_FILE`):
+
+    /opt/phonehome/bin/phonehome hash-password | install -m 640 -g phonehome /dev/stdin /etc/phonehome/login-password
+
+The reverse proxy has to say where a request comes from (`X-Forwarded-For`), because wrong passwords are counted by address. nginx does with the file above, Caddy by itself. More: [sign-in.md](sign-in.md).
+
+**Or OpenID Connect:** set up a client at your provider with the redirect URI `https://phonehome.example.org/auth/callback`, put issuer, client ID and the allowed accounts into
 `phonehome.env`, and the client secret into a file:
 
     install -m 640 -g phonehome /dev/stdin /etc/phonehome/oidc-client-secret
@@ -81,7 +87,7 @@ does not count bytes) or `error`. The status is 200 as long as the server runs.
 The kind decides how closely a device is recorded. The first of these that knows it counts:
 
 1. chosen on the page,
-2. role in NetBox (`PH_ROLE_KINDS`); a virtual machine there without a role of that list is a `server`,
+2. role in NetBox (chosen on the page under Settings, or `PH_ROLE_KINDS`); a virtual machine there without a role of that list is a `server`,
 3. what the device says about itself (`PH_MDNS`: AirPlay, Google Cast, Home Connect, ESPHome, Aqara, Elgato, network printers), name in the DHCP lease, manufacturer of the network card: rules in `internal/detect/devices.yml`, manufacturers from `PH_VENDORS_DIR`
    (`apt install ieee-data`). Echos, LG televisions and appliances of Bosch and Siemens need nothing else,
 4. a made-up MAC address: without a name a `phone`, with a name `unknown`, whatever the network says,
@@ -94,7 +100,7 @@ A network of the kind `guest` comes before 2 to 5. The page says how a device wa
 Amazon, which also builds tablets.
 
 `network` is for switches and access points. Ubiquiti, Zyxel, Ruckus and Edgecore are recognised by the manufacturer. TP-Link also builds cameras
-and network cards: those switches need `PH_ROLE_KINDS=Switch=network` or the choice on the page. Do not use it for a router with NAT: its traffic is that of the
+and network cards: those switches need their role in NetBox assigned or the choice on the page. Do not use it for a router with NAT: its traffic is that of the
 devices behind it, people's included. A switch that never talks to the internet does not appear at all.
 
 | Kind | Default |
@@ -122,7 +128,8 @@ Instead of the user, the folders and the service above: `ghcr.io/hobbyquaker/pho
     cp examples/phonehome.env phonehome.env          # address, sign-in
     mkdir -p secrets
     openssl rand -hex 32 > secrets/feed-token        # the same one goes to the router
-    cat > secrets/oidc-client-secret                 # paste it, Enter, Ctrl-D
+    docker compose run --rm phonehome hash-password  # one password: prints its hash ...
+    cat > secrets/login-password                     # ... paste it, Enter, Ctrl-D. With OpenID Connect instead: secrets/oidc-client-secret
     chown -R 65532 secrets && chmod -R u=rX,go= secrets
     apt install ieee-data                            # or take PH_VENDORS_DIR and its volume out
     docker compose run --rm phonehome update-operators
@@ -207,12 +214,15 @@ Read [CHANGELOG.md](../CHANGELOG.md) and make a backup: the database is migrated
 While the server is away the feeder keeps up to 20,000 rows in memory, a few hours for a house: an update loses nothing. A restart of the feeder loses what it has not sent yet.
 
 **Back:** stop, put back the old program **and** the database from before, start.
+From 0.2 to 0.1 the old program also understands the newer database, so nothing counted since has to be lost. But 0.1 only knows OpenID Connect and only a NetBox set by variables:
+if yours is entered on the page, set `PH_NETBOX_URL`, `PH_NETBOX_TOKEN_FILE` and `PH_ROLE_KINDS` **before** you start it. Without the categories from there it would delete the destinations of those devices.
 
 ## Backup
 
-Everything worth keeping is in the data directory: `phonehome.db`, and `audit.log`. The other files come back by themselves. Do not copy the database while the service runs; this makes
+Everything worth keeping is in the data directory: `phonehome.db`, and `audit.log`. **If NetBox was entered on the page, its token is in the database and so in every copy**: keep copies where only you can read them (`umask 077`). The other files come back by themselves. Do not copy the database while the service runs; this makes
 a clean copy at any time (`apt install sqlite3`):
 
+    umask 077
     sqlite3 /var/lib/phonehome/phonehome.db "VACUUM INTO '/root/phonehome-$(date +%F).db'"
 
 In the container, where there is no shell:
@@ -226,13 +236,13 @@ the file to the user `phonehome` (65532 in the container). A new token goes into
 
 | What you see | Look at |
 | --- | --- |
-| "Der Router zählt keine Bytes" | `sysctl net.netfilter.nf_conntrack_acct` on the router |
-| "meldet sich nicht mehr" | `journalctl -u phonehome-feeder`: wrong token (401), wrong name in `PHF_SERVER` (421), `allow` in nginx (403), certificate |
-| "Die Tabelle der Verbindungen ist gerade zu groß" | something opens very many connections (a scan?); `PHF_MAX_CONNECTIONS` |
+| "The router does not count bytes" | `sysctl net.netfilter.nf_conntrack_acct` on the router |
+| "no longer reports" | `journalctl -u phonehome-feeder`: wrong token (401), wrong name in `PHF_SERVER` (421), `allow` in nginx (403), certificate |
+| "the table of connections is too large at the moment" | something opens very many connections (a scan?); `PHF_MAX_CONNECTIONS` |
 | Nearly everything is unknown | the list of operators: `systemctl status phonehome-operators` |
 | No names of hosts | `PHF_DNS_INTERFACES`; devices that ask another DNS server or use encrypted DNS never show any |
-| A device is missing | it has not talked to the outside, or its kind is "nicht erfassen" |
+| A device is missing | it has not talked to the outside, or its category is "not recorded" |
 | The page shows old numbers until it is loaded again | `proxy_buffering off` |
-| Sign-in is refused | [oidc.md](oidc.md#when-it-does-not-work) |
+| Sign-in is refused | [sign-in.md](sign-in.md#when-it-does-not-work), [oidc.md](oidc.md#when-it-does-not-work) |
 | The sums are far too small | offloading: connections that a flowtable or the network card forwards past the kernel are only counted if the flowtable has `counter` |
 | The journal is full of 421 | the name in `PHF_SERVER` or the proxy's `Host` is not that of `PH_BASE_URL` |

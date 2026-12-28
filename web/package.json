@@ -1,12 +1,12 @@
 {
 	"name": "phonehome-web",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"private": true,
 	"type": "module",
 	"scripts": {
 		"dev": "vite",
 		"build": "vite build",
-		"check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings"
+		"check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings && node check-texts.ts"
 	},
 	"devDependencies": {
 		"@fontsource-variable/figtree": "^6.0.0",
