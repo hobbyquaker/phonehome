@@ -1,0 +1,21 @@
+#!/bin/sh
+# Starts phonehome without a sign-in, with ten weeks of an invented household, and plays the feeder. No other machine is
+# contacted. Asks nothing and touches only the demo directory.
+#   scripts/demo [directory]        default: ./demo, kept between starts; PH_LISTEN changes the port
+set -eu
+here=$(cd "$(dirname "$0")/.." && pwd)
+root=${1:-$here/demo}
+mkdir -p "$root"
+root=$(cd "$root" && pwd)
+if [ ! -f "$root/phonehome.db" ]; then
+	echo "Inventing ten weeks, this takes about 20 seconds ..."
+	"$here/bin/demo" fill "$root"
+	printf 'demo-token-that-is-no-secret-0123456789abcdef' >"$root/token"
+fi
+export PH_DEV=true PH_LISTEN="${PH_LISTEN:-127.0.0.1:8096}" PH_DATA_DIR="$root" PH_OPERATORS_FILE="$root/operators.tsv" PH_FEED_TOKEN_FILE="$root/token"
+PHF_TOKEN_FILE="$root/token" "$here/bin/demo" feed "http://$PH_LISTEN" &
+feed=$!
+"$here/bin/phonehome" &
+server=$!
+trap 'kill $feed $server 2>/dev/null || true' EXIT INT TERM
+wait $server
