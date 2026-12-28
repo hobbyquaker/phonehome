@@ -1,0 +1,11 @@
+# /etc/systemd/system/phonehome-operators.timer
+[Unit]
+Description=phonehome: list of network operators, once a week
+
+[Timer]
+OnCalendar=weekly
+RandomizedDelaySec=12h
+Persistent=true
+
+[Install]
+WantedBy=timers.target

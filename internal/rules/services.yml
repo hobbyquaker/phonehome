@@ -1,0 +1,82 @@
+# Who is behind a name or a network. Read from top to bottom, the most exact hint wins: a host name before a network, a
+# longer name or network before a shorter one, a network before an operator number.
+#
+#   key     short, never changed: stored sums refer to it
+#   name    what the page shows
+#   kind    service: a service has been recognised
+#           operator: only whose machine it is; the page shows it in grey
+#   names   endings of host names; with a * a pattern for the whole name
+#   nets    networks, /24 (IPv4) or /48 (IPv6) at the finest: the router sends nothing finer
+#   asn     numbers of network operators
+#   shared  true for clouds and distribution networks: everybody rents there, so country and address say little
+#   resolver true for open DNS servers: whoever uses them goes past the DNS at home
+#   source  where the hint comes from
+#
+# Sources and licences
+#   dlc     github.com/v2fly/domain-list-community, MIT licence, looked at on 2026-12-27; a hand-picked part of it
+#   asn     names in the operator database of iptoasn.com, Public Domain (PDDL 1.0), looked at on 2026-12-27
+#   docs    published by the operator itself
+#   own     our own knowledge, not yet checked against the traffic of a real device
+#
+# A file of your own with the same format (PH_SERVICES_FILE) is read before this one.
+
+# --- Services
+- {key: netflix, name: Netflix, kind: service, source: dlc asn, asn: [2906, 40027, 55095],
+   names: [netflix.com, netflix.net, nflxext.com, nflximg.com, nflximg.net, nflxsearch.net, nflxso.net, nflxvideo.net, fast.com, netflix.com.edgesuite.net]}
+- {key: youtube, name: YouTube, kind: service, source: dlc asn, asn: [36040, 43515],
+   names: [youtube.com, youtube.de, youtu.be, youtube-nocookie.com, googlevideo.com, ytimg.com, ggpht.com, youtubei.googleapis.com, youtube.googleapis.com, youtube-ui.l.google.com, wide-youtube.l.google.com]}
+- {key: primevideo, name: Prime Video, kind: service, source: dlc own,
+   names: [primevideo.com, amazonvideo.com, aiv-cdn.net, aiv-delivery.net, pv-cdn.net, "atv-*.amazon.*"]}
+- {key: disney, name: Disney+, kind: service, source: dlc asn own, asn: [11251, 22604, 23344], names: [disneyplus.com, disney-plus.net, dssott.com, bamgrid.com]}
+- {key: spotify, name: Spotify, kind: service, source: dlc, names: [spotify.com, scdn.co, pscdn.co, spotifycdn.com, spotifycdn.net, "*-ak-spotify-com.akamaized.net", spotify.map.fastly.net]}
+- {key: dazn, name: DAZN, kind: service, source: dlc, names: [dazn.com, dazn-api.com, dazndn.com, indazn.com]}
+- {key: twitch, name: Twitch, kind: service, source: dlc, names: [twitch.tv, ttvnw.net, jtvnw.net, twitchcdn.net, twitchsvc.net, live-video.net]}
+- {key: alexa, name: Amazon Alexa, kind: service, source: own,
+   names: [amazonalexa.com, alexa.amazon.com, alexa.amazon.de, alexa.amazon.co.uk, "avs-*.amazon.com", "*alexa*.amazon.com", "bob-dispatch-*.amazon.com", "dcape-*.amazon.com"]}
+- {key: amazon-metrics, name: Amazon Messdaten, kind: service, source: own, names: ["device-metrics-*.amazon.com", "device-metrics-*.amazon.co.uk", "unagi*.amazon.com"]}
+- {key: amazon, name: Amazon, kind: service, source: dlc, names: [amazon.com, amazon.de, amazon.co.uk, amazon.eu, media-amazon.com, images-amazon.com, ssl-images-amazon.com, amazon-adsystem.com, a2z.com, audible.com, audible.de, amzn.to]}
+- {key: lg, name: LG, kind: service, source: dlc own, names: [lge.com, lgappstv.com, lgtvsdp.com, lgtvcommon.com, lgsmartad.com, lgthinq.com]}
+- {key: samsung, name: Samsung, kind: service, source: dlc, names: [samsung.com, samsungcloud.com, samsungcloudsolution.com, samsungads.com, samsungapps.com, samsungiotcloud.com, samsungosp.com, smartthings.com]}
+- {key: home-connect, name: Home Connect, kind: service, source: own, names: [home-connect.com, home-connect.eu, bsh-group.com]}
+- {key: xiaomi, name: Xiaomi, kind: service, source: dlc, names: [mi.com, miui.com, xiaomi.com, xiaomi.net, mi-img.com]}
+- {key: sonos, name: Sonos, kind: service, source: own, names: [sonos.com, sonos.radio]}
+- {key: hue, name: Philips Hue, kind: service, source: own, names: [meethue.com, philips-hue.com]}
+- {key: tuya, name: Tuya, kind: service, source: own, names: [tuya.com, tuyaeu.com, tuyacn.com, tuyaus.com]}
+- {key: hp, name: HP, kind: service, source: own, names: [hp.com, hpconnected.com, hpeprint.com, hpsmart.com]}
+- {key: brother, name: Brother, kind: service, source: own, names: [brother.com, brother.co.jp]}
+- {key: steam, name: Steam, kind: service, source: dlc asn, asn: [32590], names: [steampowered.com, steamcontent.com, steamserver.net, steamstatic.com, steamcommunity.com]}
+- {key: dropbox, name: Dropbox, kind: service, source: asn, asn: [19679], names: [dropbox.com, dropboxapi.com, dropboxusercontent.com]}
+- {key: telegram, name: Telegram, kind: service, source: asn, asn: [62041, 59930], names: [telegram.org, t.me]}
+- {key: meta, name: "Meta (Facebook, WhatsApp, Instagram)", kind: service, source: dlc asn, asn: [32934], names: [facebook.com, fbcdn.net, whatsapp.com, whatsapp.net, instagram.com, cdninstagram.com]}
+- {key: ard-zdf, name: ARD und ZDF, kind: service, source: own, names: [ard.de, ardmediathek.de, daserste.de, tagesschau.de, zdf.de, zdf-cdn.live.cellular.de, ard-mcdn.de, "ard*.akamaized.net", "zdf*.akamaized.net"]}
+- {key: apple, name: Apple, kind: service, source: dlc asn, asn: [714, 6185], names: [apple.com, icloud.com, mzstatic.com, cdn-apple.com, aaplimg.com, apple.news, itunes.com]}
+- {key: crashes, name: Absturz- und Nutzungsberichte, kind: service, source: own, names: [crashlytics.com, app-measurement.com, google-analytics.com, sentry.io, bugsnag.com, segment.io, conviva.com, scorecardresearch.com, samba.tv, alphonso.tv]}
+- {key: google-time, name: Google Uhrzeit, kind: service, source: docs, names: [time.google.com]}
+
+# --- Open DNS servers. With the port of a web page this is most likely DNS over HTTPS.
+- {key: dns-google, name: Google DNS, kind: service, resolver: true, source: docs, nets: [8.8.8.0/24, 8.8.4.0/24, "2001:4860:4860::/48"], names: [dns.google, dns.google.com]}
+- {key: dns-cloudflare, name: Cloudflare DNS, kind: service, resolver: true, source: docs, nets: [1.1.1.0/24, 1.0.0.0/24, "2606:4700:4700::/48"], names: [cloudflare-dns.com, one.one.one.one, "*.cloudflare-gateway.com"]}
+- {key: dns-quad9, name: Quad9 DNS, kind: service, resolver: true, source: docs, nets: [9.9.9.0/24, 149.112.112.0/24, "2620:fe::/48"], names: [quad9.net]}
+- {key: dns-opendns, name: OpenDNS, kind: service, resolver: true, source: docs, nets: [208.67.222.0/24, 208.67.220.0/24, "2620:119:35::/48", "2620:119:53::/48"], names: [opendns.com]}
+- {key: dns-adguard, name: AdGuard DNS, kind: service, resolver: true, source: docs, nets: [94.140.14.0/24, 94.140.15.0/24, "2a10:50c0::/48"], names: [adguard-dns.com, adguard-dns.io, dns.adguard.com]}
+- {key: dns-nextdns, name: NextDNS, kind: service, resolver: true, source: docs, nets: [45.90.28.0/24, 45.90.30.0/24], names: [nextdns.io]}
+
+# --- Operators: whose machine it is, not what it is for
+- {key: aws, name: Amazon-Cloud, kind: operator, shared: true, source: asn, asn: [16509, 14618, 8987, 7224]}
+- {key: google, name: Google, kind: operator, shared: true, source: asn, asn: [15169]}
+- {key: google-cloud, name: Google-Cloud, kind: operator, shared: true, source: asn, asn: [396982]}
+- {key: microsoft, name: Microsoft, kind: operator, shared: true, source: asn, asn: [8075]}
+- {key: akamai, name: Akamai, kind: operator, shared: true, source: asn, asn: [20940, 16625]}
+- {key: cloudflare, name: Cloudflare, kind: operator, shared: true, source: asn, asn: [13335]}
+- {key: fastly, name: Fastly, kind: operator, shared: true, source: asn, asn: [54113]}
+- {key: cdn77, name: CDN77, kind: operator, shared: true, source: asn, asn: [60068]}
+- {key: bunny, name: Bunny, kind: operator, shared: true, source: asn, asn: [200325]}
+- {key: hetzner, name: Hetzner, kind: operator, shared: true, source: asn, asn: [24940]}
+- {key: ovh, name: OVH, kind: operator, shared: true, source: asn, asn: [16276]}
+- {key: digitalocean, name: DigitalOcean, kind: operator, shared: true, source: asn, asn: [14061]}
+- {key: oracle, name: Oracle-Cloud, kind: operator, shared: true, source: asn, asn: [31898]}
+- {key: alibaba, name: Alibaba-Cloud, kind: operator, source: asn, asn: [45102, 37963]}
+- {key: tencent, name: Tencent-Cloud, kind: operator, source: asn, asn: [132203]}
+- {key: huawei, name: Huawei-Cloud, kind: operator, source: asn, asn: [136907]}
+- {key: telekom, name: Deutsche Telekom, kind: operator, source: asn, asn: [3320]}
+- {key: vodafone, name: Vodafone, kind: operator, source: asn, asn: [3209]}

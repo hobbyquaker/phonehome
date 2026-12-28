@@ -1,0 +1,84 @@
+# What kind of device something is. Looked at in this order: names (DHCP) of people's devices, models, all names, manufacturers; each from top to
+# bottom, the first hit counts.
+#
+#   kind     as in internal/store Kinds; empty: only the brand is used, for devices without a name
+#   names    patterns for the whole name, lower case
+#   models   patterns for what the device says about itself over mDNS (AirPlay, Google Cast), lower case
+#   vendors  beginnings of the manufacturer as the IEEE lists it, lower case
+#
+# A device that is recognised as a thing or TV gets its destinations recorded. So a manufacturer that also builds phones or computers
+# has no kind here, or "phone". Known exception: Amazon also builds tablets; whoever has one chooses the kind on the page.
+# Source: the public lists of the IEEE for the manufacturers, own observation for the names.
+
+# --- People's devices first: their names win over everything
+- {kind: computer, names: ["*macbook*", "*imac*", "*macmini*", "*mac-mini*", "*laptop*", "*notebook*", "desktop-*", "*thinkpad*"],
+   models: ["macbook*", "imac*", "macmini*", "mac1*"]}
+- {kind: phone, names: ["*iphone*", "*ipad*", "watch", "*applewatch*", "*apple-watch*", "android-*", "android_*", "galaxy-*", "*-galaxy-*", "pixel-*", "*-pixel-*", "oneplus*", "kindle*", "*tablet*", "*-phone", "phone-*"],
+   models: ["iphone*", "ipad*"]}
+
+- {kind: tv, names: ["lgtv*", "lg-tv*", "lgwebostv*", "webostv*", "*-tv", "tv-*", "*fernseher*", "*beamer*", "*projector*", "bravia*"], models: ["oled*", "*webos tv*", "*bravia*"]}
+- {kind: player, names: ["*bluray*", "*blu-ray*", "chromecast*", "appletv*", "apple-tv*", "firetv*", "fire-tv*", "aftv*", "roku*", "*wiim*", "audiocast*"],
+   models: ["appletv*", "wiim*", "chromecast*", "aftv*", "roku*"]}
+- {kind: console, names: ["steamdeck*", "*playstation*", "ps4*", "ps5*", "xbox*", "nintendo*"]}
+- {kind: camera, names: ["cam-*", "*-cam", "*-cam-*", "camera*", "*kamera*", "ipcam*", "reolink*", "tapo_c*"], models: ["lumi.camera*", "* esp32cam"]}
+- {kind: appliance, names: ["siemens-*", "bosch-*", "neff-*", "gaggenau-*", "constructa-*", "miele*", "*dishwasher*", "*washer*", "*dryer*", "*roborock*", "roomba*"]}
+- {kind: speaker, names: ["echo-*", "amazon-*", "sonos*", "homepod*", "google-home*", "google-nest*", "bose-*", "denon*", "*soundbar*"], models: ["audioaccessory*", "*soundbar*", "lg s*", "sonos*", "google home*", "google nest*", "nest *"]}
+# Switches and access points only pass on what others send and are not seen with it. A router that hides devices behind its own address (NAT) is: with
+# details its people would be recorded too. So makers of home routers have no kind below. "switch-*" is no pattern: consoles and servers are called that.
+- {kind: network, names: ["uap*", "unifi-ap*", "u6-*", "u7-*", "*accesspoint*", "*access-point*", "tl-sg*"]}
+- {kind: thing, names: ["yeelink-*", "shelly*", "tasmota*", "esp-*", "esp_*", "esp32*", "hue-*", "philips-hue*", "epson*", "brother*", "brw*", "npi*", "keylight*", "elgato-*", "ecoflow*", "wled*", "tuya*"]}
+
+# --- Manufacturers
+- {kind: speaker, brand: Amazon, vendors: ["amazon technologies"]}
+- {kind: speaker, brand: Sonos, vendors: ["sonos"]}
+- {kind: speaker, brand: Bose, vendors: ["bose corporation"]}
+- {kind: appliance, brand: Bosch/Siemens, vendors: ["bsh hausger", "bsh electrical", "bsh drives"]}
+- {kind: appliance, brand: Miele, vendors: ["miele"]}
+- {kind: appliance, brand: iRobot, vendors: ["irobot"]}
+- {kind: appliance, brand: Roborock, vendors: ["beijing roborock", "roborock"]}
+# The phones were built by "LG Electronics (Mobile Communications)"
+- {brand: LG, vendors: ["lg electronics (mobile"]}
+- {kind: phone, vendors: ["lg electronics (mobile"]}
+- {kind: tv, brand: LG, vendors: ["lg electronics", "lg innotek"]}
+- {kind: player, brand: Roku, vendors: ["roku"]}
+- {kind: tv, brand: Vestel, vendors: ["vestel"]}
+- {kind: console, brand: PlayStation, vendors: ["sony interactive"]}
+- {kind: console, brand: Nintendo, vendors: ["nintendo"]}
+- {kind: camera, brand: Reolink, vendors: ["reolink"]}
+- {kind: camera, brand: Hikvision, vendors: ["hangzhou hikvision"]}
+- {kind: camera, brand: Axis, vendors: ["axis communications"]}
+- {kind: camera, brand: Ring, vendors: ["ring llc"]}
+- {kind: thing, brand: Bosch Smart Home, vendors: ["robert bosch smart home"]}
+- {kind: thing, brand: eQ-3, vendors: ["eq-3"]}
+- {kind: thing, brand: Espressif, vendors: ["espressif"]}
+- {kind: thing, brand: Tuya, vendors: ["tuya smart"]}
+- {kind: thing, brand: Shelly, vendors: ["shelly", "allterco"]}
+- {kind: thing, brand: Philips Hue, vendors: ["philips lighting", "signify"]}
+- {kind: thing, brand: Govee, vendors: ["shenzhen intellirocks"]}
+- {kind: thing, brand: Aqara, vendors: ["lumi united"]}
+- {kind: thing, brand: Yeelight, vendors: ["qingdao yeelink", "yeelink"]}
+- {kind: thing, brand: Elgato, vendors: ["elgato", "dexatek"]}
+- {kind: thing, brand: Netatmo, vendors: ["netatmo"]}
+- {kind: thing, brand: Tado, vendors: ["tado"]}
+- {kind: thing, brand: Epson, vendors: ["seiko epson"]}
+- {kind: thing, brand: Brother, vendors: ["brother industries"]}
+- {kind: network, brand: Ubiquiti, vendors: ["ubiquiti"]}
+- {kind: network, brand: Zyxel, vendors: ["zyxel"]}
+- {kind: network, brand: Ruckus, vendors: ["ruckus"]}
+- {kind: network, brand: Edgecore, vendors: ["edgecore"]}
+- {kind: server, brand: Proxmox, vendors: ["proxmox"]}
+- {kind: server, brand: Synology, vendors: ["synology"]}
+- {kind: server, brand: QNAP, vendors: ["qnap"]}
+# Phones mostly; a Mac is known by its name or model, a HomePod or an Apple TV is known by its model
+- {kind: phone, brand: Apple, vendors: ["apple"]}
+# Too many different things for a kind
+- {brand: Samsung, vendors: ["samsung"]}
+- {brand: Xiaomi, vendors: ["xiaomi", "beijing xiaomi"]}
+- {brand: Google, vendors: ["google"]}
+- {brand: TP-Link, vendors: ["tp-link"]}
+# Home routers among other things, see above
+- {brand: AVM, vendors: ["avm gmbh", "avm audiovisuelles"]}
+- {brand: Netgear, vendors: ["netgear"]}
+- {brand: MikroTik, vendors: ["routerboard"]}
+- {brand: Teltonika, vendors: ["teltonika networks", "uab teltonika networks"]}
+- {brand: Raspberry Pi, vendors: ["raspberry pi"]}

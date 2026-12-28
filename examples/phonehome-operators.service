@@ -1,0 +1,25 @@
+# /etc/systemd/system/phonehome-operators.service
+# Fetches the public list of network operators as a whole. Nothing about the house goes out: no address is looked up.
+[Unit]
+Description=phonehome: list of network operators
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=phonehome
+Group=phonehome
+EnvironmentFile=/etc/phonehome/phonehome.env
+ExecStart=/opt/phonehome/bin/phonehome update-operators
+UMask=0077
+MemoryMax=512M
+ProtectSystem=strict
+ReadWritePaths=/var/lib/phonehome
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
