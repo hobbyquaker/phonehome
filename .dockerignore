@@ -1,0 +1,14 @@
+# The image is built from these and nothing else.
+*
+!go.mod
+!go.sum
+!LICENSE
+!NOTICE.md
+!cmd
+!internal
+!web
+**/node_modules
+web/build
+**/*.db
+**/*.db-shm
+**/*.db-wal

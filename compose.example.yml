@@ -1,0 +1,30 @@
+# The server of phonehome as a container. Copy it to compose.yml, copy examples/phonehome.env to phonehome.env and fill in
+# the address and the sign-in. The feeder runs on the router, not here: docs/deployment.md.
+#
+#   docker compose run --rm phonehome update-operators     the list of network operators, repeat it now and then
+#   docker compose up -d
+services:
+  phonehome:
+    image: ghcr.io/hobbyquaker/phonehome:latest
+    # It listens on 127.0.0.1:8096 only, for a reverse proxy with TLS on this machine (examples/nginx.conf), and asks the
+    # devices of the local network for their names (mDNS). Both need the network of the host.
+    network_mode: host
+    env_file: phonehome.env
+    environment:
+      # These two differ from examples/phonehome.env.
+      PH_DATA_DIR: /data
+      PH_OPERATORS_FILE: /data/operators.tsv.gz
+    volumes:
+      - phonehome-data:/data
+      # The files with secrets that phonehome.env names. The user 65532 has to be able to read them.
+      - ./secrets:/etc/phonehome:ro
+      # The lists of manufacturers: apt install ieee-data
+      - /usr/share/ieee-data:/usr/share/ieee-data:ro
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    restart: unless-stopped
+
+volumes:
+  phonehome-data:
